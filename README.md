@@ -16,7 +16,9 @@ npm run dev
 
 Run `npm test` and `npm run build` from the same directory to validate the frontend.
 
-See the [BalanceLab README](balancedlab/BalanceLab-local-codex/balancelab/README.md) for features and the hardware protocol, and [local setup guide](balancedlab/BalanceLab-local-codex/balancelab/LOCAL_SETUP.md) for development instructions. Actual ESP32 firmware and hardware validation remain future work.
+See the [BalanceLab README](balancedlab/BalanceLab-local-codex/balancelab/README.md) for features and the hardware protocol, and [local setup guide](balancedlab/BalanceLab-local-codex/balancelab/LOCAL_SETUP.md) for development instructions.
+
+The [ESP32-S3 sensor bench](firmware/imu_websocket_bench/README.md) streams MPU6050 readings over USB to a PC-side WebSocket bridge so you can see them live in BalanceLab. Keep the motor driver disconnected during this test. Robot control firmware and powered motor tests are future work.
 
 ## Development foundation
 

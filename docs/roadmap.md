@@ -28,7 +28,11 @@ Status reviewed on 2026-11-17. This tracks observed implementation rather than p
 - [ ] Expand browser checks to PID Studio, challenges, results, settings, CSV/text downloads, keyboard flows, storage failure and smaller/mobile viewports.
 - [ ] Review tablet usability: PID/safety controls below the twin/chart; narrow Learn cards. Preserve the current design until changes are requested.
 - [ ] Inventory actual hardware and define supervised firmware integration tests against the existing protocol, including stale/disconnected data, rejected/late acknowledgements, reset and independent emergency-stop/watchdog behavior.
-- [ ] Implement/bring in ESP32 firmware after hardware requirements and safety behavior are agreed. The current `firmware/` directory is empty.
+- [x] Prepare an [ESP32-S3 MPU6050 USB sketch and PC WebSocket bridge](../firmware/imu_websocket_bench/README.md).
+- [x] Verify the physical ESP32-S3 and MPU6050 over USB and stream readings to BalanceLab through the PC bridge. [Bench result](../firmware/imu_websocket_bench/README.md#bench-result-for-december-2-2026)
+- [ ] Check pitch against known tilt angles and measure the stationary gyro offset.
+- [ ] Resolve the Wi-Fi firmware build and verify the ESP32's own WebSocket server on the bench.
+- [ ] Implement ESP32 robot control firmware after hardware requirements and safety behavior are agreed.
 
 ## Future features and current placeholders
 
