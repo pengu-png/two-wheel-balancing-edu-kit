@@ -2,7 +2,22 @@
 
 Current repository note (2026-11-17): this file describes the imported project and migration history. The authoritative current workflow and verification record are in the outer repository's `docs/development.md` (three directories above this folder). The outer repository now tracks the source and has the GitHub remote; this folder retains a separate imported `.git` history with no remote. Local tests/build and desktop/tablet overview inspection have since passed. Use Git from the outer root; preserve both histories.
 
-## Current product
+## Current frontend handoff · December 2026
+
+The active implementation covers milestones 1–8 and browser-based C++17 simulation. Start with [the application README](README.md) and [roadmap](../../../docs/roadmap.md). Use Node 24.15+ in the 24.x line. Run `npm ci` in this directory for a fresh checkout.
+
+- **Studio** has expression templates and editable C++17 controllers. [Control Studio](../../../docs/control-studio.md) describes the worker, compiler assets and six-second simulation.
+- **Experiment Library** saves controllers and simulation traces locally. [Reporting](../../../docs/experiment-library.md) documents the exports.
+- **Classroom** is a read-only production dashboard. See [classroom setup](../../../docs/classroom.md) and [virtual ESP32](../../../docs/virtual-robot.md).
+- **Next discussion** concerns a searchable API reference, suggestions, hover help and insertable C++ examples. The current API is `float update(const RobotState& s)` plus `clamp`. Hardware deployment requires a separate firmware workflow.
+
+Stop both standalone classroom and virtual servers before browser tests. The test emulator needs port 8787 and exactly two test observers. Run `npm test`, `npm run lint`, `npm run build` and `npm run test:browser`. Restart the local services with `npm run virtual` and `npm run classroom` in separate terminals if needed.
+
+## Frontend Milestone 1
+
+See the [current implementation and verification record](../../../docs/frontend-milestone-1.md) for the four-section shell, Live bench profile and BalanceGuard behavior. The original product description below records the migration baseline.
+
+## Imported product
 
 The existing application is a static React + Vite + TypeScript frontend for an educational two-wheel self-balancing robot. No backend or cloud service is needed to run it locally.
 

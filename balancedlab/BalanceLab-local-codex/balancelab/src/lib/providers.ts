@@ -1,3 +1,4 @@
+import { Pendulum, defaults, type Parameters } from './physics';
 import { DEFAULT_PID, type PID, type Telemetry, type Command, type Connection, type RobotState } from './types';
 
 export interface DataProvider {
@@ -5,41 +6,51 @@ export interface DataProvider {
   command(action: Command, payload?: PID): Promise<void>;
   close(): void;
 }
+const TELEMETRY_TIMEOUT_MS = 2000;
 
-// Educational second-order model. Coefficients are illustrative, not robot gains.
 export class SimulationProvider implements DataProvider {
   private timer?: ReturnType<typeof setInterval>;
-  private pid = { ...DEFAULT_PID }; private angle = 8; private velocity = 0; private integral = 0;
-  private state: RobotState = 'BALANCING'; private time = 0; private out?: (data: Telemetry) => void;
+  private pid = { ...DEFAULT_PID };
+  private plant = new Pendulum();
+  private state: RobotState = 'BALANCING';
+  private time = 0;
+  private out?: (data: Telemetry) => void;
+
   connect(onData: (data: Telemetry) => void, onStatus: (status: Connection) => void) {
     this.out = onData; onStatus('Connected');
     this.timer = setInterval(() => this.tick(), 50);
   }
+  configure(parameters:Parameters = defaults) {
+    this.plant = new Pendulum(parameters, this.state === 'BALANCING' ? 8 : 0);
+  }
   private tick() {
-    let motor = 0;
-    for (let i = 0; i < 10; i++) {
-      const dt = 0.005;
-      if (this.state === 'BALANCING') {
-        this.integral = Math.max(-15, Math.min(15, this.integral + this.angle * dt));
-        motor = Math.max(-100, Math.min(100, this.pid.kp * this.angle * .35 + this.pid.kd * this.velocity * .5 + this.pid.ki * this.integral * .08));
-        this.velocity += (8 * Math.sin(this.angle * Math.PI / 180) - motor * .9 - this.velocity * .12 + .3 * Math.sin(this.time * 3)) * dt;
-        this.angle += this.velocity * dt;
-        if (Math.abs(this.angle) >= 40) { this.angle = Math.sign(this.angle) * 40; this.velocity = 0; this.state = 'FALLEN'; }
-      }
-      this.time += dt;
+    if (this.state === 'BALANCING') {
+      for (let i=0;i<10;i++) this.plant.step(this.pid);
+      if (this.plant.fallen) this.state = 'FALLEN';
     }
-    this.out?.({ type: 'telemetry', timestamp_ms: this.time * 1000, angle_deg: this.angle, target_deg: 0, angular_velocity_dps: this.velocity, motor_left_pct: motor, motor_right_pct: motor, battery_voltage: 11.8 - .03 * Math.abs(motor) / 100, control_hz: 200, state: this.state });
+    this.time += 50;
+    this.out?.({ type:'telemetry', timestamp_ms:this.time, target_deg:0, control_hz:200,
+      state:this.state, ...this.plant.sample(this.state === 'BALANCING') });
   }
   async command(action: Command, payload?: PID) {
-    if ((this.state === 'ESTOP' || this.state === 'FALLEN') && (action === 'arm' || action === 'start')) throw new Error('Reset the controller before rearming.');
+    if ((this.state === 'ESTOP' || this.state === 'FALLEN') && ['arm','start','stop','disarm'].includes(action)) throw new Error('Reset the controller before rearming.');
     if (action === 'pid' && payload) this.pid = { ...payload };
-    if (action === 'arm') { this.state = 'ARMED'; this.angle = 0; this.velocity = 0; }
+    if (action === 'arm' || action === 'reset') {
+      this.state = action === 'arm' ? 'ARMED' : 'DISARMED';
+      this.plant = new Pendulum(this.plant.parameters,0);
+    }
     if (action === 'disarm') this.state = 'DISARMED';
-    if (action === 'start') { if (this.state !== 'ARMED') throw new Error('Arm the robot before starting control.'); this.state = 'BALANCING'; this.angle = 6; }
+    if (action === 'start') {
+      if (this.state !== 'ARMED') throw new Error('Arm the robot before starting control.');
+      this.state = 'BALANCING';
+      this.plant = new Pendulum(this.plant.parameters,6);
+    }
     if (action === 'stop') this.state = 'STOPPED';
     if (action === 'estop') this.state = 'ESTOP';
-    if (action === 'reset') { this.state = 'DISARMED'; this.angle = 0; this.velocity = 0; this.integral = 0; }
-    if (action === 'disturb') { if (this.state !== 'BALANCING') throw new Error('Start the control loop first.'); this.angle += 8; this.velocity += 3; }
+    if (action === 'disturb') {
+      if (this.state !== 'BALANCING') throw new Error('Start the control loop first.');
+      this.plant.push();
+    }
   }
   close() { clearInterval(this.timer); }
 }
@@ -58,7 +69,7 @@ export function parseTelemetry(input: unknown): Telemetry | null {
 export class WebSocketProvider implements DataProvider {
   private ws?: WebSocket; private freshness?: ReturnType<typeof setInterval>; private last: number | null = null; private sequence = 0;
   private pending = new Map<number, { resolve: () => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>();
-  constructor(private url: string) {}
+  constructor(private url: string, private virtual = false) {}
   connect(onData: (data: Telemetry) => void, onStatus: (status: Connection) => void) {
     onStatus('Connecting');
     try {
@@ -69,20 +80,39 @@ export class WebSocketProvider implements DataProvider {
           const message = JSON.parse(event.data);
           if (message.type === 'ack') {
             const p = this.pending.get(message.id);
-            if (p) { clearTimeout(p.timer); this.pending.delete(message.id); message.ok === true ? p.resolve() : p.reject(new Error(String(message.error || 'Firmware rejected the command.'))); }
+            if (p) { clearTimeout(p.timer); this.pending.delete(message.id); if (message.ok === true) p.resolve(); else p.reject(new Error(String(message.error || 'Firmware rejected the command.'))); }
           }
+          // Never accept emulator frames as physical evidence or vice versa.
+          if (this.virtual !== ('virtual' in message)) return;
           const data = parseTelemetry(message);
-          if (data) { this.last = Date.now(); onStatus('Connected'); onData(data); }
+          if (data && this.virtual) {
+            const v = message.virtual;
+            if (!v || typeof v.scenario !== 'string' || !Number.isSafeInteger(v.sequence)
+              || !Number.isSafeInteger(v.observers) || ![v.left,v.right].every(n => n === null || Number.isSafeInteger(n))) return;
+            if (v.scenario === 'physics') {
+              for (const key of ['wheel_rad','position_m','speed_mps','torque_nm','true_angle_deg'] as const) {
+                if (Number.isFinite(message[key])) data[key] = message[key];
+              }
+            }
+            data.virtual = { scenario:v.scenario, sequence:v.sequence, observers:v.observers, left:v.left, right:v.right };
+          }
+          if (data) {
+            const receivedAt = Date.now();
+            if (this.last !== null && receivedAt - this.last > TELEMETRY_TIMEOUT_MS) onStatus('Stale');
+            this.last = receivedAt;
+            onStatus('Connected');
+            onData(data);
+          }
         } catch { /* Invalid messages never enter the telemetry stream. */ }
       };
       this.ws.onclose = () => { onStatus('Disconnected'); this.rejectPending(); };
       this.ws.onerror = () => onStatus('Disconnected');
-      this.freshness = setInterval(() => { if (this.ws?.readyState === WebSocket.OPEN && (this.last === null || Date.now() - this.last > 2000)) onStatus('Stale'); }, 500);
+      this.freshness = setInterval(() => { if (this.ws?.readyState === WebSocket.OPEN && (this.last === null || Date.now() - this.last > TELEMETRY_TIMEOUT_MS)) onStatus('Stale'); }, 500);
     } catch { onStatus('Disconnected'); }
   }
   command(action: Command, payload?: PID) {
     if (this.ws?.readyState !== WebSocket.OPEN) return Promise.reject(new Error('Robot is disconnected.'));
-    if (action !== 'estop' && (this.last === null || Date.now() - this.last > 2000)) return Promise.reject(new Error('Fresh telemetry is required for this action.'));
+    if (action !== 'estop' && (this.last === null || Date.now() - this.last > TELEMETRY_TIMEOUT_MS)) return Promise.reject(new Error('Fresh telemetry is required for this action.'));
     const id = ++this.sequence;
     return new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => { this.pending.delete(id); reject(new Error('No firmware acknowledgement received.')); }, 4000);

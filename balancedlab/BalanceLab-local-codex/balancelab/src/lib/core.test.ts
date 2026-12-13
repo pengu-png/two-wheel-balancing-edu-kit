@@ -52,8 +52,9 @@ test('live adapter requires explicit firmware ack and detects stale telemetry', 
   }
   globalThis.WebSocket=FakeSocket as unknown as typeof WebSocket;
   const provider=new WebSocketProvider('wss://robot.test/ws'); let status=''; let received:Telemetry | null=null;
+  const events: string[] = [];
   t.after(()=>{provider.close();globalThis.WebSocket=original;});
-  provider.connect(d=>received=d,s=>status=s); const ws=FakeSocket.instance; ws.onopen?.(); assert.equal(status,'Stale');
+  provider.connect(d=>{ received=d; events.push('sample'); },s=>{ status=s; events.push(s); }); const ws=FakeSocket.instance; ws.onopen?.(); assert.equal(status,'Stale');
   ws.onmessage?.({data:JSON.stringify({type:'telemetry',timestamp_ms:50,angle_deg:1,target_deg:0})});
   assert.equal(status,'Connected'); assert.equal((received as Telemetry | null)?.battery_voltage,undefined);
   let applied=false; const pending=provider.command('pid',{kp:3,ki:0,kd:1}).then(()=>applied=true);
@@ -61,5 +62,51 @@ test('live adapter requires explicit firmware ack and detects stale telemetry', 
   const id=JSON.parse(ws.sent).id; ws.onmessage?.({data:JSON.stringify({type:'ack',id,ok:true})}); await pending; assert.equal(applied,true);
   const failed=assert.rejects(provider.command('arm'),/acknowledgement/); t.mock.timers.tick(4001); await failed;
   assert.equal(status,'Stale');
+  // A resumed packet can arrive before the freshness timer gets another turn.
+  t.mock.timers.setTime(Date.now() + 2500);
+  events.length = 0;
+  ws.onmessage?.({data:JSON.stringify({type:'telemetry',timestamp_ms:5000,angle_deg:1,target_deg:0})});
+  assert.deepEqual(events, ['Stale', 'Connected', 'sample']);
   ws.onclose?.(); assert.equal(status,'Disconnected');
+});
+
+test('live acknowledgements match IDs, reject errors and cannot revive timed-out commands', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setInterval', 'setTimeout'] });
+  const original = globalThis.WebSocket;
+  class Socket {
+    static OPEN = 1; static instance: Socket; readyState = 1;
+    onopen?: () => void; onmessage?: (event: { data: string }) => void; onclose?: () => void; onerror?: () => void;
+    sent: string[] = [];
+    constructor(_url: string) { Socket.instance = this; }
+    send(data: string) { this.sent.push(data); }
+    close() { this.readyState = 3; }
+  }
+  globalThis.WebSocket = Socket as unknown as typeof WebSocket;
+  const provider = new WebSocketProvider('wss://mock.test/ws');
+  t.after(() => { provider.close(); globalThis.WebSocket = original; });
+  provider.connect(() => {}, () => {});
+  const socket = Socket.instance;
+  const message = (value: unknown) => socket.onmessage?.({ data: JSON.stringify(value) });
+  socket.onopen?.();
+  message({ type: 'telemetry', timestamp_ms: 0, angle_deg: 0, target_deg: 0 });
+  let resolved = false;
+  const first = provider.command('arm').then(() => { resolved = true; });
+  const id = JSON.parse(socket.sent[0]).id;
+  message({ type: 'ack', id: id + 1, ok: true });
+  await Promise.resolve();
+  assert.equal(resolved, false);
+  message({ type: 'ack', id, ok: true });
+  await first;
+  const rejected = assert.rejects(provider.command('start'), /unsafe/);
+  message({ type: 'ack', id: JSON.parse(socket.sent.at(-1)!).id, ok: false, error: 'unsafe' });
+  await rejected;
+  const timeout = assert.rejects(provider.command('pid', { kp: 32, ki: 0.8, kd: 4.2 }), /acknowledgement/);
+  const expired = JSON.parse(socket.sent.at(-1)!).id;
+  t.mock.timers.tick(4001);
+  await timeout;
+  message({ type: 'ack', id: expired, ok: true });
+  await assert.rejects(provider.command('arm'), /Fresh telemetry/);
+  const emergency = assert.rejects(provider.command('estop'), /Connection closed/);
+  socket.onclose?.();
+  await emergency;
 });

@@ -1,5 +1,9 @@
 # Local development workflow
 
+See [Frontend Milestone 1](frontend-milestone-1.md) for the current four-section implementation and local verification. The sections below document earlier baselines.
+
+Current architecture-improvement results are recorded in [the later verification section](#architecture-improvement-verification-2026-11-17). The original workflow baseline below is retained as historical evidence; its test counts and absence of lint/browser automation describe the earlier implementation.
+
 ## Repository baseline verified on 2026-11-17
 
 | Item | Observed state before finalization |
@@ -161,3 +165,48 @@ The prepared `.github/workflows/frontend-ci.yml` runs `npm ci`, `npm test`, and 
 1. **Complete local tooling and history backup:** configure your local commit identity, install durable Node 24 + npm, and agree on preservation/consolidation of the inner history. GitHub already contains the complete application files.
 2. **Review and activate CI:** review this uncommitted branch, commit/push only on request, confirm a hosted run and configure the required check. Introduce linting separately.
 3. **Prepare ESP32 integration validation:** inventory the actual board, sensor, motor driver, pinout and firmware state; define a supervised checklist against the existing telemetry/acknowledgement contract. Confirm watchdog and independent stop behavior before motor-enabled tests. Hardware feature work follows that review.
+
+## Architecture improvement verification (2026-11-17)
+
+Implemented locally on `codex/architecture-reliability`, based on outer commit `ed38434`. No commit, push, deployment or history consolidation was performed. The pre-existing untracked `.worktrees/` directory and existing development servers were preserved. Remote state and hosted CI were not re-verified during this task.
+
+### Changes
+
+- Extracted `useRecording` and `useRobotCommands` while preserving one `useRobot`, providers, protocol, gain state and measurement pipeline. Safety requests interrupt challenges immediately even if acknowledgement fails; an emergency request also cancels unfinished challenge setup.
+- Added stored-session validation, original JSON backup, overwrite protection for unreadable recordings, and persistent save-failure recovery messaging. Legacy recordings without optional educational fields remain supported; pending samples remain available for CSV export.
+- Kept the emergency-stop top bar visible while scrolling at all viewport sizes. Other layout/design behavior is preserved.
+- Added development-only ESLint/TypeScript/React hook-order checks and Playwright Chromium regressions. The existing dependency versions in the lockfile were unchanged; no runtime dependency was added.
+- Extended the prepared CI workflow to lint and run production-browser tests after build. Working directory, lockfile cache path, Node version, trigger and permissions remain unchanged. Hosted execution and required-check enforcement remain pending authorization to push and an observed run.
+- Added [architecture documentation](architecture.md) and [firmware integration gates](firmware-integration.md), including the user's ESP32-S3 development board, MPU6050, MDD3A and 12 V geared motors with 16 PPR encoders. Pinout is undecided; power supply, exact variants, encoder interpretation and safety arrangements still need confirmation. No firmware or hardware commands were implemented/executed.
+
+### Executed checks
+
+| Check | Result |
+| --- | --- |
+| Runtime | Node 24.22.1; npm/npm.cmd still absent from PATH; temporary npm 11.6.2 used |
+| Fresh locked installation | Passed in ignored `.tools/locked-install`, using copies of final manifest/lockfile: 256 packages installed, 263 audited, 0 vulnerabilities reported at installation |
+| Core/provider/measurement/storage tests | 17/17 passed |
+| DOM and extracted-hook tests | 9/9 passed |
+| ESLint | Passed, zero warnings; TypeScript recommended rules and React hook-order checks |
+| Production build | Passed: strict application TypeScript checking and Vite build, 1,987 modules |
+| Production Chromium workflows | 18/18 passed: six scenarios at 1440×900 desktop, 768×1024 tablet and 390×844 mobile |
+| Visual inspection | Reviewed representative production screenshots across desktop/tablet/mobile and all three presentation modes; tablet stacking and narrow Learn cards remain existing usability limitations |
+| Whitespace | Outer `git diff --check` passed |
+| Physical hardware / hosted CI | Not performed |
+
+The six browser scenarios cover explicit PID Apply and recording continuity across modes; completed/interrupted challenges, persistence and CSV/text contents; unreadable-storage backup and overwrite prevention; quota-failure recovery; mocked live confirmation/acknowledgement, emergency cancellation and stale-recording shutdown; and overview layout overflow, emergency access before/after scrolling, tutorial keyboard focus containment/restoration and reduced-motion preference. The tests collect screenshots for every mode/viewport. They do not establish full screen-reader accessibility, physical touchscreen behavior, Firefox/WebKit support, every PID Studio/settings control, or physical robot safety. Live networking is intercepted by Playwright and does not reach a device.
+
+The first in-place `npm ci` attempt failed because an existing development server held native CSS files open. Development-dependency installation subsequently succeeded with native-file cleanup warnings. A fresh `npm ci` in the ignored scratch directory passed without stopping those servers. This verifies the lockfile but is not a durable Node/npm installation; install Node 24 with npm manually as described above. The original 17-test suite also passed after hook extraction; final counts above include new regression tests. An initial browser assertion used the tutorial's old button label after it changed to “Replay tutorial”; correcting the selector made focus restoration pass. Final browser checks include the all-viewport sticky safety bar.
+
+To reproduce from a normal terminal, stop your own dev server before `npm ci`, then run inside the application:
+
+```sh
+npm ci
+npm test
+npm run lint
+npm run build
+npx playwright install chromium
+npm run test:browser
+```
+
+Browser tests own a temporary loopback preview server on port 4175 and shut it down after completion. Test storage is isolated from the user's dev/preview origins. Screenshots/traces and scratch dependencies remain ignored generated artifacts; export real recordings before changing origin or clearing storage.

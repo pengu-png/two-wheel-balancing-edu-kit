@@ -24,11 +24,12 @@ In another terminal inside this application:
 
 ```sh
 npm test
+npm run lint
 npm run build
 npm run preview -- --strictPort
 ```
 
-The existing 17 tests and production build passed locally on 2026-11-17. No lint script exists. Preview serves `dist/` on loopback, normally port 4173; its entry point and built JavaScript returned HTTP 200 in a smoke check. Interactive production-browser testing remains outstanding. See the development report for desktop/tablet inspection and outstanding manual checks.
+The existing 17 tests and production build passed locally on 2026-11-17. The later architecture improvement adds `npm run lint` and `npm run test:browser`; see the current verification report. Preview serves `dist/` on loopback, normally port 4173; its entry point and built JavaScript returned HTTP 200 in a smoke check. The later Chromium suite exercises production preview on a separate loopback origin (port 4175); run `npx playwright install chromium` once, build, then `npm run test:browser`. See the development report for desktop/tablet inspection and outstanding manual checks.
 
 ## Recordings and hardware
 

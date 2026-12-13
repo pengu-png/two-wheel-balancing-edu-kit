@@ -17,15 +17,49 @@ Open the local URL Vite prints. `npm run build` type-checks and builds static as
 
 `npm test` runs core calculation/provider tests and DOM integration tests. It covers mode access, shared PID state and provider continuity, digital-twin movement, recording and comparison, live confirmation/acknowledgement, emergency interruption, freshness, and measurement validity. DOM tests do not substitute for browser visual QA.
 
+## C++ controller experiments
+
+Choose Simulation, open Advanced Control and select **Cascaded**. Edit the C++17 function, press **Compile & Run**, then save the result. Clang loads on the first compilation from local build assets (about 104 MB). Serve the entire build including the compiler folder. See the [C++ simulation guide](../../../docs/control-studio.md).
+
+## Experiment Library and Classroom
+
+In Advanced Control, run a controller and save the result with a name. Open **Experiment Library** to reuse its expression, compare traces and export a report. The same library is reachable from **Real-time Telemetry → Studio experiments**. See the [experiment guide](../../../docs/experiment-library.md).
+
+Build the application with `npm run build`. Start `npm run virtual` and `npm run classroom` in two terminals, then open `http://127.0.0.1:8080/classroom`. See the [classroom setup](../../../docs/classroom.md) for LAN hosting and physical bench options.
+
+## Guided Learning
+
+Choose Simulation, then **Guided Learning → Start lesson**. Predict what happens when the robot is released, choose Kp, and inspect the first upright crossing. The lesson stores progress locally and uses a separate, repeatable calculation with estimated defaults. The workspace recorder continues to track the selected dashboard source. Continue with derivative damping, integral correction and PID tuning using the Guided Learning tabs. Each completed activity receives a check mark in Lessons 2–4. See [the lesson guide](../../../docs/guided-learning.md).
+
+## Simulation physics
+
+Select **Settings → Simulation → Simulation physics**. Edit estimated parameters, choose **Apply physics**, then watch axle position, speed and torque in Overview. Applying restarts the motion and clears the trace while preserving gains and the controller latch. Use Guided Learning challenges for a repeatable push. Recordings include the model settings. See [the model and experiments](../../../docs/physics.md).
+
+## Virtual Robot
+
+From this app folder run `npm run virtual` in one terminal and `npm run dev` in another. Open the local dashboard, select **Settings → Virtual Robot**, then try `loss` and `normal` in the server terminal. Stop the emulator with Ctrl+C before browser tests. See the [IoT lab guide](../../../docs/virtual-robot.md).
+
 ## Explore
 
-- **Overview:** six telemetry cards, an animated SVG robot, scrolling chart, explicitly applied PID values and separate arm/control/stop actions. Chart pause affects visualization only; recording continues. Trace toggles, reset and 10/30/60-second windows are interactive.
-- **PID Studio:** illustrative P-only, PD and full PID examples, editable gains and explanations. Applying is required; dragging never sends commands. These examples are not real robot calibration values.
-- **Experiment Lab:** five guided workflows. Record, stop, name, annotate, and save a session. PID changes and source switching are locked while recording so a session retains a known configuration. Recording is limited to 10 minutes at the simulator's 20 Hz rate; a live recording stops if telemetry becomes stale or disconnected.
-- **Results & Comparison:** select up to four saved sessions, align angle-error curves to each recording's first sample, compare max absolute error and RMSE, and export raw CSV or a text summary. Sessions use browser localStorage; export important data before clearing the browser or changing hosts. Storage failures preserve the pending session for CSV export.
-- **Settings:** switch data source, configure the WebSocket endpoint and slider limits. Settings and gains reset when the page reloads; recorded sessions persist. No example sessions or fabricated analysis results are seeded.
+- **Overview** centers the SVG robot and shows source, tilt, pack voltage and recent lean variation. In Simulation, edit PID gains, apply them explicitly and try a bounded push.
+- **Real-time Telemetry** includes the angle response, signed commanded PWM, battery voltage and measured loop frequency when supplied. Simulation also offers PID presets and experiment guides. Recordings retains comparison plots, metrics and CSV/text export.
+- **Guided Learning** collects the existing PID explanations, short prediction-and-push challenges and student results. The full lesson sequence is a later milestone.
+- **Advanced Control** opens the [Control Studio](../../../docs/control-studio.md). Select Simulation, edit a P, PD or PID expression and press Run. Use Export run to keep the comparison as JSON.
+- **Settings** selects Simulation, Live bench or Mock bench and configures the WebSocket endpoint and PID ranges. Settings and gains reset on reload. Saved experiments persist in the current browser origin.
 
-The Engineer table’s general settling-time and overshoot fields remain N/A; there is no reference-step protocol. Student challenges separately define a return-near-target measure described below. Compare RMSE only across comparable test conditions and durations. The simulator is an illustrative second-order model, not a validated digital twin of your mechanics.
+One robot provider, PID draft and recording pipeline serve all four sections. Changing sections keeps the current source, telemetry history, gains and recording. The chart can be paused independently. Recordings are capped at 12,000 samples. Simulation recordings require applied gains. Bench observations require fresh Live bench telemetry. Unreadable or quota-limited storage preserves recovery and export paths. General settling time and overshoot remain N/A because these captures lack a defined reference-step test.
+
+### Connection and BalanceGuard
+
+The persistent header identifies the source and freshness and opens BalanceGuard on every page. **Simulation** runs the educational PID model and exposes the simulated emergency stop. **Live bench** reads ESP32 telemetry without sending commands. **Mock bench** cycles labeled scripted readings locally.
+
+BalanceGuard displays controller state, left and right commanded PWM, and physical motor supply separately. A BOOT pulse can show signed PWM with the controller reporting `DISARMED`. Physical motor supply displays **Unknown**. Arm, start, PID Apply and software emergency stop are unavailable for the live and mock bench sources. Live bench observations record with an unknown PID configuration. Mock bench stays read-only and serves as a visual demo.
+
+### Record a live bench observation
+
+With **Settings → Live bench** connected, select **Record** in the top bar. Navigate as needed, then select **Stop recording** and save the observation or export the CSV. Saved observations appear in **Real-time Telemetry → Recordings** with their source, sample count, stop reason and unknown PID. The text summary also includes the WebSocket origin and device timestamp range. Blank CSV cells represent unavailable telemetry fields.
+
+Stale telemetry, a disconnected socket, a backwards device timestamp or the sample limit ends the capture. If at least one frame arrived, the app keeps it available to save or export. Use **Save & reconnect** in Settings and start a new observation once fresh data returns. Existing simulation recordings remain readable. See [Milestone 2](../../../docs/frontend-milestone-2.md) for storage compatibility and verification.
 
 ## ESP32 WebSocket integration
 
@@ -37,9 +71,9 @@ Required incoming fields:
 {"type":"telemetry","timestamp_ms":123456,"angle_deg":2.4,"target_deg":0}
 ```
 
-Optional fields: `angular_velocity_dps`, `motor_left_pct`, `motor_right_pct`, `battery_voltage`, `control_hz`, and `state`. Recognized states are `BALANCING`, `ARMED`, `DISARMED`, `STOPPED`, `FALLEN`, `ESTOP`. Missing optional readings display as unavailable. The firmware should send monotonically increasing timestamps during a connection and publish its actual controller state. Two seconds without valid telemetry is stale. Opening a socket alone does not count as fresh telemetry. Live applied PID starts unknown until an explicit parameter command is acknowledged.
+Optional fields: `angular_velocity_dps`, `motor_left_pct`, `motor_right_pct`, `battery_voltage`, `control_hz`, and `state`. Recognized states are `BALANCING`, `ARMED`, `DISARMED`, `STOPPED`, `FALLEN`, `ESTOP`. Missing optional readings display as unavailable. The firmware should send monotonically increasing timestamps during a connection and publish its actual controller state. Two seconds without valid telemetry is stale. Opening a socket alone does not count as fresh telemetry. The Live bench profile keeps applied PID unknown.
 
-Outgoing command:
+The transport retains the command contract for future verified firmware. The current UI uses the read-only Live bench profile. The command envelope is shown below.
 
 ```json
 {"type":"command","id":1,"action":"pid","parameters":{"kp":32,"ki":0.8,"kd":4.2}}
@@ -51,7 +85,7 @@ Actions: `pid`, `arm`, `disarm`, `start`, `stop`, `estop`, `reset`. `disturb` is
 {"type":"ack","id":1,"ok":true}
 ```
 
-Failures return `{"type":"ack","id":1,"ok":false,"error":"Reason"}`. The frontend times out after four seconds and does not mark new gains applied without success. Fresh telemetry drives the displayed robot state. Commands are disabled without fresh data; emergency stop remains callable and reports transport/acknowledgement failures.
+Failures return `{"type":"ack","id":1,"ok":false,"error":"Reason"}`. The frontend times out after four seconds and does not mark new gains applied without success. Fresh telemetry drives the displayed controller state. These transport rules are covered by provider tests.
 
 An HTTPS-hosted page requires a secure WSS endpoint. For a typical ESP32 `ws://192.168.x.x/ws`, run the frontend locally over HTTP on the same network. Device reachability, TLS, browser local-network permissions and firmware security are deployment responsibilities.
 
@@ -62,15 +96,15 @@ Independent physical safety mechanisms and firmware watchdogs are required for r
 - `src/components/`: robot visualizer, reusable response chart and PID control panel.
 - `src/lib/providers.ts`: simulation and WebSocket transport.
 - `src/lib/useRobot.ts`: provider lifecycle and telemetry display buffer.
+- `src/lib/useRecording.ts`: incoming-sample capture, completion/interruption and pending recordings.
+- `src/lib/useRobotCommands.ts`: shared gain validation, live confirmation, command progress and challenge setup.
 - `src/lib/storage.ts`: browser session storage, metrics and exports.
-- `src/App.tsx`: navigation, page layouts, recording and application orchestration.
+- `src/App.tsx`: navigation, page layouts and shared hook composition.
 - `src/styles.css`: responsive design, dark palette and reduced-motion support.
 
-## Play, Learn and Engineer
+## Learning and PID controls
 
-**Play** is the default landing experience. Its light theme, large shared digital twin, friendly controls and optional graph let students explore first. **Learn** introduces actual PID terms, concept sketches, contextual graph explanations and predict-and-observe challenges. **Engineer** retains the existing dark dashboard, six telemetry cards, PID Studio, five advanced experiment workflows, complete saved-session table and exports.
-
-The learning-mode selector changes presentation only. It does not recreate the provider, reset the simulation, reconnect hardware, reset applied/draft gains or interrupt recording. The separate Simulation/Live source selector remains under Settings. Optional onboarding can be skipped or replayed. Stored sessions retain their original format; new educational metadata is optional and compatible with existing recordings.
+Overview uses friendly labels and a shared digital twin. Guided Learning adds engineering terminology and predictions. Real-time Telemetry exposes engineering units and full recording review. The tutorial can be skipped or replayed. Stored sessions retain their original format.
 
 Friendly controls use the real configurable gain values: Balance Strength = Kp, Long-term Correction = Ki, Wobble Control = Kd. All Apply paths validate the same configured limits. Changing a limit does not send a command or silently alter a gain; a value outside the new range must be adjusted before applying. Defaults are educational examples, not safe hardware calibration limits.
 
@@ -89,7 +123,7 @@ The graph’s ±2° band is only a near-target visual aid, displayed for a const
 
 The three current challenges all use the same **push-v1** Simulation protocol: preserve applied gains, reset controller/integral state, arm, start (initial simulated lean 6°), and add the existing bounded +8° / +3°/s simulated nudge. Capture 12 seconds from the first received sample (normally 241 samples at 20 Hz). This uses the existing provider and recording pipeline. It sends no physical push command. Applied gains stay locked during a test. Safety stop/disarm remain available and end the test as incomplete. Students can save their prediction and add a reflection in the existing save dialog.
 
-A student comparison makes improvement claims only when both sessions are completed push-v1 Simulation tests, cover 12–12.25 seconds, have initial errors within 0.5° and the same constant target. Samples must be strictly ordered with no gap above 250 ms. Other sessions still show their traces and measurements, but do not receive a better-or-worse explanation.
+A student comparison makes improvement claims only when model versions and parameters match and both sessions are completed push-v1 Simulation tests, cover 12–12.25 seconds, have initial errors within 0.5° and the same constant target. Samples must be strictly ordered with no gap above 250 ms. Other sessions still show their traces and measurements, but do not receive a better-or-worse explanation.
 
 - **Return near target:** first sample of the final uninterrupted interval lasting at least 2 seconds within ±2° error and ±3°/s, while BALANCING. Missing motion or no sustained return produces N/A. This is a defined learning measure, separate from the Engineer table’s unsupported general settling-time/overshoot fields.
 - **Target crossings:** count side-to-side error sign changes outside a ±0.5° deadband. This is an oscillation clue under the same test conditions, not an arbitrary score.
@@ -97,16 +131,28 @@ A student comparison makes improvement claims only when both sessions are comple
 
 “Reach the Finish Line” is a future-feature explanation only. No position measurements, wheel encoder integration or autonomous travel are fabricated. Extending the typed telemetry contract/provider later can add these capabilities without creating another control system.
 
-### Live commands
-
-Arm, Start, Reset and Apply require an explicit live-command confirmation. Stop, Disarm and Emergency Stop do not acquire a confirmation delay. Each live command still requires firmware acknowledgement. The transport itself rejects non-emergency commands when telemetry is older than two seconds or absent, even before UI refresh. Safety stop is available within live confirmation, onboarding, save and expanded-visualizer dialogs. Emergency stop cancels any pending command confirmation. Source changes are blocked during recording/pending commands; presentation-mode changes remain available.
-
 ### Learning components
 
-New components include `LearningModeSelector`, `StudentDashboard`, `StudentControls`, `LearningCards`, `GraphExplorer`, `MiniChallenges`, `StudentResults`, `Walkthrough` and `AccessibleDialog`. The original `RobotVisualizer`, `RealtimeChart`, `PIDControlPanel`, `useRobot`, simulator and WebSocket envelope remain shared. `student.css` scopes the light design to Play/Learn; Engineer styles remain in `styles.css`. Dialogs support Escape, keyboard focus containment and focus restoration. Reduced-motion preferences apply to transitions and scrolling.
+New components include `LearningModeSelector`, `StudentDashboard`, `StudentControls`, `LearningCards`, `GraphExplorer`, `MiniChallenges`, `StudentResults`, `Walkthrough` and `AccessibleDialog`. The original `RobotVisualizer`, `RealtimeChart`, `PIDControlPanel`, `useRobot`, simulator and WebSocket envelope remain shared. `student.css` scopes the light design to Play/Learn; Shared light design tokens and shell styles are in `foundation.css`. Dialogs support Escape, keyboard focus containment and focus restoration. The persistent header keeps BalanceGuard and the simulated emergency stop accessible. Reduced-motion preferences apply to transitions and scrolling.
 
-## Verification
+## Historical verification
 
-Local verification on 2026-11-17 passed: locked dependency installation, 13 core/provider/education tests, 4 DOM integration tests, and the production type-check/build. Play, Learn and Engineer overview layouts were inspected in a browser at 1440×900 and 768×1024. Explicit PID application, gain continuity across modes, and digital-twin response to a simulated push were exercised. No browser console warnings/errors were captured in those flows. No lint script currently exists.
+Local verification on 2026-11-17 passed: locked dependency installation, 13 core/provider/education tests, 4 DOM integration tests, and the production type-check/build. Play, Learn and Engineer overview layouts were inspected in a browser at 1440×900 and 768×1024. Explicit PID application, gain continuity across modes, and digital-twin response to a simulated push were exercised. No browser console warnings/errors were captured in those flows. The original baseline had no lint script; the architecture improvements below add lint and browser checks.
 
 Real ESP32 networking, firmware and physical safety remain unverified. Other pages, full keyboard/accessibility behavior, real tablet touch input, download contents and production preview still need manual checks. See the outer repository's [development report](../../../docs/development.md) and [roadmap](../../../docs/roadmap.md) for the full baseline and planned work. Use Git from that outer root: this imported application retains a separate nested Git history.
+
+## Architecture improvements (2026-11-17)
+
+See the outer [architecture guide](../../../docs/architecture.md), [current verification report](../../../docs/development.md#architecture-improvement-verification-2026-11-17) and [firmware readiness checklist](../../../docs/firmware-integration.md). The protocol and browser session key remain unchanged. Development-only lint and Chromium browser-test dependencies add no runtime cloud requirement.
+
+After `npm ci`, run:
+
+```sh
+npm test
+npm run lint
+npm run build
+npx playwright install chromium
+npm run test:browser
+```
+
+Browser tests start production preview on loopback port 4175 using isolated storage. Current results are recorded in [Milestone 1](../../../docs/frontend-milestone-1.md).

@@ -6,7 +6,7 @@ const steps = [
   { icon: SlidersHorizontal, title: 'Try a different setting', text: 'Adjust one slider at a time. Nothing changes until you press Apply settings. More strength is not always better!', anchor: 'balance-controls' },
   { icon: Hand, title: 'Give it a gentle push', text: 'In Simulation, the push button adds a bounded nudge. Watch whether the robot leans further, recovers, or falls.', anchor: 'robot-playground' },
   { icon: LineChart, title: 'Look behind the movement', text: 'See what happened opens the real response graph. Blue shows lean; dashed orange shows the target.', anchor: 'response-story' },
-  { icon: BookOpen, title: 'Make it an investigation', text: 'Experiment Lab has short challenges. Make a prediction, record a 12-second trial, then try a new setting and compare.', anchor: 'mini-challenge-link' },
+  { icon: BookOpen, title: 'Make it an investigation', text: 'Guided Learning has short challenges. Make a prediction, record a 12-second trial, then try a new setting and compare.', anchor: 'mini-challenge-link' },
 ];
 export function Walkthrough({ onClose, onEmergency }: { onClose: () => void; onEmergency?: () => Promise<unknown> }) {
   const [step,setStep] = useState(0); const current = steps[step]; const Icon = current.icon;

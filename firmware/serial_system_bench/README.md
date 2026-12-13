@@ -61,7 +61,7 @@ In `OutputMode::Monitor`, the ESP32 starts a password-protected 2.4 GHz access p
 
 1. Keep motor power off. Start local BalanceLab over HTTP before switching the computer's Wi-Fi. From the repository root, use the already installed application dependencies and run `npm.cmd --prefix balancedlab/BalanceLab-local-codex/balancelab run dev -- --strictPort`. Open the loopback URL it prints.
 2. In Windows Wi-Fi settings, join the `BalanceLab-…` network using the password printed by the ESP32 at **115200 baud**. Windows may report that the network has no internet. The local BalanceLab tab still runs on the same computer. If you missed the startup lines, disconnect the battery from the divider and reset with motor power off.
-3. In **Settings → Live robot**, enter the printed endpoint, typically `ws://192.168.4.1:81/ws`, and select **Save & reconnect**. If the browser prompts for local network access, allow it for the local BalanceLab page. Tilt the MPU6050 by hand. With the pack connected to the divider after boot, compare **Engineer → Overview → Battery voltage** with the bench meter.
+3. In **Settings**, choose **Live bench**. The default endpoint is `ws://192.168.4.1:81/ws`. If the ESP32 prints a different address, enter it and select **Save & reconnect**. If the browser prompts for local network access, allow it for the local BalanceLab page. Tilt the MPU6050 by hand. With the pack connected to the divider after boot, compare **Real-time Telemetry → Monitor → Battery voltage** with the bench meter.
 4. Disconnect the computer from the ESP32 network and check that fresh telemetry stops. Rejoin the network and select **Save & reconnect**. Capture the observed connection state and confirm the chart resumes with fresh readings. Check **Stale** separately if the socket remains open and telemetry pauses. A closed socket should show **Disconnected**.
 
 The `/ws` endpoint (also available at `/`) sends pitch, Y-axis gyro, signed PWM, and filtered battery voltage using the existing BalanceLab format. It requires fresh IMU readings. The `/bench` endpoint also sends both encoder counts and A/B states, all three gyro axes, and driver pulse status. Point the Node WebSocket example below at the printed IP and port with the `/bench` path to view those fields. Robot commands receive rejection acknowledgements. Use the physical BOOT button and independent motor-power cutoff for the supervised motor check.
@@ -83,7 +83,7 @@ If the port opens but the ESP32 is silent, switch off motor power before trying 
 
 | Local endpoint | Stream |
 | --- | --- |
-| `ws://127.0.0.1:8787/` | BalanceLab telemetry. Use `OutputMode::Monitor` for MPU6050 pitch, Y-axis gyro readings, and signed PWM duty. Set this endpoint under **Settings → Live robot** in your local BalanceLab app. |
+| `ws://127.0.0.1:8787/` | BalanceLab telemetry. Use `OutputMode::Monitor` for MPU6050 pitch, Y-axis gyro readings, and signed PWM duty. Set this endpoint under **Settings → Live bench** in your local BalanceLab app. |
 | `ws://127.0.0.1:8787/bench` | Raw bench JSON for the selected sketch output, including both encoder counts and all three gyro axes in `Monitor`, or raw A/B logic states in `EncoderSignalPlot`. The signal plot emits its observations after each pulse. |
 
 To inspect the raw messages while the bridge is running, open a second terminal and run:
@@ -94,9 +94,9 @@ node -e "const ws = new WebSocket('ws://127.0.0.1:8787/bench'); ws.onmessage = e
 
 Both endpoints bind to this computer only. The bridge rejects balance and motor commands with the existing acknowledgement format. BalanceLab requires valid pitch samples to display a live connection. When the monitor reports zero on all three accelerometer axes, `/bench` preserves the raw values and reports `pitch_deg: null`, because pitch cannot be estimated from a zero vector. Raw encoder traces can still reach `/bench` while a plot-only sketch is running. Plotter mode traces retain sample order, and the bridge receipt times describe when it received the burst.
 
-In **Engineer → Overview**, the left and right motor cards show the signed PWM duty the ESP32 set. With `OutputMode::Monitor`, both cards show `0%` between tests. A BOOT pulse shows `+20%` or `−20%` on the selected motor while it is active. These are driver command values. Encoder ticks and skipped transitions remain available on `/bench` for checking physical wheel motion.
+In **Real-time Telemetry → Monitor**, the left and right motor cards show the signed PWM duty the ESP32 set. With `OutputMode::Monitor`, both cards show `0%` between tests. A BOOT pulse shows `+20%` or `−20%` on the selected motor while it is active. These are driver command values. Encoder ticks and skipped transitions remain available on `/bench` for checking physical wheel motion.
 
-The bridge sends the filtered reading as `battery_voltage` on both endpoints when present. BalanceLab shows it on **Engineer → Overview → Battery voltage**. The raw `/bench` stream can report battery voltage even when the IMU is unavailable.
+The bridge sends the filtered reading as `battery_voltage` on both endpoints when present. BalanceLab shows it on **Real-time Telemetry → Monitor → Battery voltage**. The raw `/bench` stream can report battery voltage even when the IMU is unavailable.
 
 ## Shared-dashboard handoff
 

@@ -6,7 +6,7 @@ This repository is the two-wheel balancing education capstone. Preserve the migr
 
 - Repository root: this directory; remote: `https://github.com/pengu-png/two-wheel-balancing-edu-kit`.
 - Application: `balancedlab/BalanceLab-local-codex/balancelab/`.
-- `firmware/` currently has no files. The frontend includes an ESP32 WebSocket adapter, but hardware operation is unverified.
+- `firmware/serial_system_bench/` contains the ESP32-S3 bench. The frontend Live bench profile is read-only.
 - `.openai/hosting.json` is retained Site identity metadata. Local development does not publish the original Site.
 
 ## Git workflow
@@ -23,12 +23,14 @@ Use Node.js 24 LTS, at least 24.15.0 in the 24.x line, with npm and the committe
 npm ci
 npm run dev
 npm test
+npm run lint
 npm run build
+npm run test:browser
 ```
 
-Development and preview servers must remain loopback-only. `npm run preview` serves the built output. There is no lint script or lint configuration currently. Build runs strict TypeScript checking; it is not a replacement for linting. Do not claim a check passed unless it ran successfully. Report environment blockers and distinguish mocked tests from browser and physical-hardware checks.
+Development and preview servers must remain loopback-only. `npm run preview` serves the built output. ESLint checks TypeScript recommended rules and React hook order; `npm run test:browser` checks production preview with isolated browser contexts and mocked live transport. Install Chromium once with `npx playwright install chromium`. Build runs strict TypeScript checking; it is not a replacement for linting. Do not claim a check passed unless it ran successfully. Report environment blockers and distinguish mocked tests from browser and physical-hardware checks.
 
-The prepared `.github/workflows/frontend-ci.yml` runs the existing install/test/build commands for PRs into `main` using Node 24.22.1. Keep its application working directory and lockfile cache path aligned if a separately approved folder migration occurs. See `docs/repository-structure.md` before changing Git ownership; original inner commits have not been imported into the outer history.
+The prepared `.github/workflows/frontend-ci.yml` runs install/test/lint/build and Chromium browser checks for PRs into `main` using Node 24.22.1. Keep its application working directory and lockfile cache path aligned if a separately approved folder migration occurs. See `docs/repository-structure.md` before changing Git ownership; original inner commits have not been imported into the outer history.
 
 ## Coding conventions
 
@@ -40,7 +42,7 @@ The prepared `.github/workflows/frontend-ci.yml` runs the existing install/test/
 
 ## Robot and measurement safety
 
-- Play, Learn, and Engineer share one `useRobot` lifecycle, applied/draft PID state, telemetry, and recording pipeline. Mode switches must not reconnect, reset gains, or interrupt recordings.
+- The four sections share one `useRobot` lifecycle, applied/draft PID state, telemetry, and recording pipeline. Navigation must preserve the connection, gains and recordings.
 - Friendly labels map to Kp/Ki/Kd. Sliders edit draft values only; Apply validates finite configurable limits and awaits acknowledgement for live commands.
 - Preserve the existing ESP32 protocol, command IDs, acknowledgements, timeout, freshness checks, live confirmation, and source/recording locks. Protocol changes need a separate explicit request.
 - Pushes and standardized challenges remain Simulation-only. Never fabricate live telemetry, position sensing, autonomous travel, or evidence of improved performance.

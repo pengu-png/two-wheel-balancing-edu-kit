@@ -1,6 +1,6 @@
 import type { Session } from './types';
 /** Align recordings by their actual sample timestamps; downsample only by retaining measured points. */
-export function alignedResponses(sessions: Session[], maxPointsPerSession = 1200): Record<string, number>[] {
+export function alignedResponses(sessions: Pick<Session,'samples'>[], maxPointsPerSession = 1200): Record<string, number>[] {
   const rows = new Map<number, Record<string, number>>();
   sessions.forEach((session, n) => {
     const start = session.samples[0]?.timestamp_ms;

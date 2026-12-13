@@ -19,12 +19,12 @@ This folder is a local continuation of the existing BalanceLab project. Do not c
 
 ## Preserve the working design
 
-- Play is the default presentation; Learn adds concepts and guidance; Engineer retains the dark advanced dashboard.
-- All learning modes share the same useRobot hook, providers, applied/draft PID state and recording system. Switching learning mode must not reconnect or reset the robot.
+- Overview is the default section. Guided Learning uses the student components and Real-time Telemetry uses the engineering monitor and recording tools. Advanced Control includes simulation-only expression and C++ controllers, plus a browser-local experiment library.
+- All sections share the same useRobot hook, providers, applied/draft PID state and recording system. Navigation must preserve the connection, telemetry history, PID state and recording.
 - Reuse the SVG digital twin, telemetry charts and recording/export functions.
 - Friendly gain labels map to actual Kp/Ki/Kd values. Keep gain limits configurable and validate Apply commands. Do not send changes continuously from sliders.
 - Derive educational feedback and comparison claims from measured data using the documented methods in src/lib/education.ts. Do not seed fake results or live telemetry.
-- Push challenges are Simulation-only. Preserve live command confirmation, freshness checks, firmware acknowledgements, visible emergency stop and independent physical safety assumptions.
+- Push challenges are Simulation-only. Preserve freshness checks and the transport acknowledgement contract. The bench profiles are read-only. Keep simulation emergency stop accessible and display controller state, commanded PWM and physical supply independently.
 - Preserve compatibility with existing browser-local sessions. New session fields should be optional when possible.
 
 ## Current verification limit
@@ -33,4 +33,4 @@ On 2026-11-17, all 17 existing tests and the production build passed locally. Pl
 
 ## Conventions and testing
 
-Follow existing function components, strict TypeScript types, named exports, and scoped CSS. Avoid unrelated reformatting or structural changes. Keep shared provider and measurement logic in `src/lib`, reusable UI in `src/components`, and application orchestration in `App.tsx`. Reuse installed dependencies before adding packages. Run `npm test` and `npm run build` for functional changes, with focused regression coverage and desktop/tablet visual inspection for UI changes. No lint script currently exists. Do not change the ESP32 protocol without a separate explicit request.
+Follow existing function components, strict TypeScript types, named exports, and scoped CSS. Avoid unrelated reformatting or structural changes. Keep shared provider and measurement logic in `src/lib`, reusable UI in `src/components`, and application orchestration in `App.tsx`. Reuse installed dependencies before adding packages. Run `npm test` and `npm run build` for functional changes, with focused regression coverage and desktop/tablet visual inspection for UI changes. Run `npm run lint` as well; after building, run `npm run test:browser` (install Chromium once with `npx playwright install chromium`). Browser tests use isolated production preview and mock live transport. Do not change the ESP32 protocol without a separate explicit request.

@@ -1,0 +1,32 @@
+import { test, expect } from '@playwright/test';
+
+test('complete damping, integral and tuning lessons and resume after reload',async({page},info)=>{
+  const click = async (name:RegExp)=>page.getByRole('button',{name}).click();
+  await page.goto('/');
+  await click(/^Guided Learning$/);
+  await click(/^02 · Derivative/);
+  await click(/^Fewer crossings$/);
+  await click(/^Run comparison$/);
+  await click(/^Accumulated tilt$/);
+  await expect(page.getByRole('status').filter({hasText:'angular velocity near'})).toBeVisible();
+  await click(/^Angular velocity$/);
+  await click(/^Continue to 03/);
+  await click(/^It will decrease$/);
+  await click(/^Run comparison$/);
+  await click(/^The stored integral$/);
+  await click(/^Continue to 04/);
+  await click(/^Increase Ki$/);
+  await click(/^Run comparison$/);
+  await expect(page.getByText('Try another setting')).toBeVisible();
+  await click(/^Ki 8$/);
+  await click(/^Run comparison$/);
+  await expect(page.getByText('Goal reached')).toBeVisible();
+  await page.locator('.lesson-callout').screenshot({path:info.outputPath('tuning.png')});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await click(/^Both error measurements/);
+  await page.reload();
+  await click(/^Guided Learning$/);
+  await expect(page.locator('.section-tools button').filter({hasText:'✓'})).toHaveCount(3);
+  await click(/^04 · PID/);
+  await expect(page.getByText('Lesson complete')).toBeVisible();
+});

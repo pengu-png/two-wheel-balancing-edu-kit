@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {comparableTrials,comparisonSummary,studentStatus,trialMetrics,validPID,wobble} from './education';
-import {DEFAULT_PID,DEFAULT_RANGES,type Session,type Telemetry} from './types';
+import {DEFAULT_PID,DEFAULT_RANGES,type PidSession,type Telemetry} from './types';
 const sample=(time:number,error:number,velocity=0):Telemetry=>({type:'telemetry',timestamp_ms:time,angle_deg:error,target_deg:0,angular_velocity_dps:velocity,state:'BALANCING'});
-function session(id:string,recovery:number):Session{return {id,name:id,date:'2026-11-14T00:00:00Z',mode:'SIMULATION',pid:{...DEFAULT_PID},kind:'Stay on Your Feet!',protocol:'push-v1',completed:true,notes:'',samples:Array.from({length:241},(_,i)=>sample(i*50,i===0?14:i*50<recovery*1000?5:0))};}
+function session(id:string,recovery:number):PidSession{return {id,name:id,date:'2026-11-14T00:00:00Z',mode:'SIMULATION',pid:{...DEFAULT_PID},kind:'Stay on Your Feet!',protocol:'push-v1',completed:true,notes:'',samples:Array.from({length:241},(_,i)=>sample(i*50,i===0?14:i*50<recovery*1000?5:0))};}
 test('student status is derived from measured error, motion, controller state and freshness',()=>{
  assert.equal(studentStatus(sample(0,1,0),true).label,'Balancing');
  assert.equal(studentStatus(sample(0,7,-2),true).label,'Recovering');

@@ -62,7 +62,7 @@ export function trialMetrics(samples: Telemetry[]): TrialMetrics | null {
 
 export function comparableTrials(before: Session, after: Session) {
   const a = trialMetrics(before.samples), b = trialMetrics(after.samples);
-  return !!(a && b && before.id !== after.id && before.mode === 'SIMULATION' && after.mode === 'SIMULATION' && before.protocol === 'push-v1' && after.protocol === 'push-v1' && before.completed && after.completed && a.duration >= TRIAL_SECONDS && a.duration <= TRIAL_SECONDS + .25 && b.duration >= TRIAL_SECONDS && b.duration <= TRIAL_SECONDS + .25 && Math.abs((before.samples[0].angle_deg - before.samples[0].target_deg) - (after.samples[0].angle_deg - after.samples[0].target_deg)) < .5 && before.samples.every(s => s.target_deg === before.samples[0].target_deg) && after.samples.every(s => s.target_deg === before.samples[0].target_deg));
+  return !!(a && b && before.id !== after.id && before.model === after.model && before.mode === 'SIMULATION' && after.mode === 'SIMULATION' && before.protocol === 'push-v1' && after.protocol === 'push-v1' && before.completed && after.completed && a.duration >= TRIAL_SECONDS && a.duration <= TRIAL_SECONDS + .25 && b.duration >= TRIAL_SECONDS && b.duration <= TRIAL_SECONDS + .25 && Math.abs((before.samples[0].angle_deg - before.samples[0].target_deg) - (after.samples[0].angle_deg - after.samples[0].target_deg)) < .5 && before.samples.every(s => s.target_deg === before.samples[0].target_deg) && after.samples.every(s => s.target_deg === before.samples[0].target_deg));
 }
 
 export function comparisonSummary(before: Session, after: Session) {
