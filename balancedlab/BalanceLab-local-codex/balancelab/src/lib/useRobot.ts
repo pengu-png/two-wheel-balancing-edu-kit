@@ -22,10 +22,17 @@ export function useRobot(mode: 'SIMULATION' | 'LIVE', url: string, readOnly = fa
     if ((activeSource.current !== sourceKey || status !== 'Connected') && action !== 'estop') throw new Error('Fresh telemetry is required for this action.');
     const current=provider.current;
     if(!current) throw new Error('No robot data provider is active.');
-    await current.command(action, payload);
+    try {
+      await current.command(action, payload);
+    } catch (error) {
+      // A lost acknowledgement leaves the device's gain state uncertain.
+      if (mode === 'LIVE' && action === 'pid' && current === provider.current &&
+          error instanceof Error && error.message === 'No firmware acknowledgement received.') setApplied(null);
+      throw error;
+    }
     if(current!==provider.current) throw new Error('The data source changed before this command completed.');
     if (action === 'pid' && payload) setApplied({ ...payload });
-  }, [status,sourceKey,readOnly]);
+  }, [status,sourceKey,readOnly,mode]);
   const matches=activeSource.current===sourceKey;
   return { data:matches?data:null, history:matches?history:[], status:matches?status:'Connecting' as Connection, applied:matches?applied:null, command, onSample, reconnect: () => setReconnect(n => n + 1) };
 }

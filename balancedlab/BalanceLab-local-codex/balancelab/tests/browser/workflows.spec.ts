@@ -233,10 +233,11 @@ test('ESP32 tuning waits for acknowledgement and retains gains on refusal', asyn
   let state = 'DISARMED';
   const timer = setInterval(() => socket?.send(JSON.stringify({
     type: 'telemetry', timestamp_ms: timestamp += 100, angle_deg: 2, target_deg: 0,
-    angular_velocity_dps: 0, state,
+    angular_velocity_dps: 0, battery_voltage: 11.34, state,
   })), 100);
   try {
     await expect(page.locator('.connection')).toHaveText('Connected');
+    await expect(page.locator('.telemetry-card').filter({ hasText: 'Battery voltage' })).toContainText('11.34');
     await page.locator('#kp-number').fill('3');
     const apply = page.getByRole('button', { name: 'Apply parameters' });
     const confirm = page.getByRole('button', { name: 'Confirm & send' });
@@ -256,6 +257,8 @@ test('ESP32 tuning waits for acknowledgement and retains gains on refusal', asyn
     await expect(page.locator('.toast')).toContainText('Controller stopped');
     await expect(page.locator('.pid-panel')).toContainText('Applied: 3.0');
     await expect(page.locator('.pid-panel')).toContainText('Applied: 0.15');
+    await expect(page.getByRole('button', { name: 'Arm motors', exact: true })).toBeDisabled();
+    await page.locator('#kp-number').fill('3');
     for (const [label, action, next] of [
       ['Arm motors', 'arm', 'ARMED'], ['Start balancing', 'start', 'BALANCING'],
       ['Stop and disarm', 'stop', 'DISARMED'],

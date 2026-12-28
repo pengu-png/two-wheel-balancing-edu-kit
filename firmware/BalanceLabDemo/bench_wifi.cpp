@@ -4,6 +4,7 @@
 #include <ArduinoJson.h>
 #include <WebSocketsServer.h>
 #include <WiFi.h>
+#include <Preferences.h>
 #include <algorithm>
 #include <atomic>
 #include <esp_random.h>
@@ -147,6 +148,7 @@ void sendSample(const BenchTelemetry& sample) {
     telemetry["angle_deg"] = sample.pitch;
     telemetry["target_deg"] = 0;
     telemetry["angular_velocity_dps"] = sample.rate;
+    if (sample.vinMv) telemetry["battery_voltage"] = sample.vinMv / 1000.0f;
     telemetry["state"] = sample.state;
     telemetry["motor_left_pct"] = sample.leftDuty;
     telemetry["motor_right_pct"] = sample.rightDuty;
@@ -155,6 +157,7 @@ void sendSample(const BenchTelemetry& sample) {
   if (!hasSubscribers(Stream::Bench)) return;
   JsonDocument bench;
   bench["type"] = "bench_reading";
+  if (sample.vinMv) bench["battery_voltage"] = sample.vinMv / 1000.0f;
   bench["device_ms"] = sample.timestampMs;
   writeEncoder(bench["encoders"]["left"].to<JsonObject>(), sample.leftEncoder);
   writeEncoder(bench["encoders"]["right"].to<JsonObject>(), sample.rightEncoder);
@@ -170,6 +173,14 @@ void wifiTask(void*) {
   char password[24];
   snprintf(password, sizeof(password), "bench-%08lx%08lx",
            static_cast<unsigned long>(esp_random()), static_cast<unsigned long>(esp_random()));
+  // Retain a device-generated credential for battery-only boots.
+  Preferences credentials;
+  if (credentials.begin("balancelab", false)) {
+    String saved = credentials.getString("ap-pass", "");
+    if (saved.length() == 22) saved.toCharArray(password, sizeof(password));
+    else if (!credentials.putString("ap-pass", password)) Serial.println("Wi-Fi password is temporary.");
+    credentials.end();
+  } else Serial.println("Wi-Fi password is temporary.");
   if (!WiFi.softAP(ssid, password)) {
     Serial.println("Bench Wi-Fi startup failed. USB telemetry is still available.");
     WiFi.mode(WIFI_OFF);
@@ -179,7 +190,7 @@ void wifiTask(void*) {
 
   webSocket.onEvent(handleWebSocketEvent);
   webSocket.begin();
-  webSocket.enableHeartbeat(150, 300, 2);
+  webSocket.enableHeartbeat(200, 150, 2);
   Serial.printf("Wi-Fi SSID: %s\nWi-Fi password: %s\nWebSocket endpoint: ws://%s:%u/ws\n",
                 ssid, password, WiFi.softAPIP().toString().c_str(), static_cast<unsigned>(kWebSocketPort));
   for (;;) {

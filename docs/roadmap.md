@@ -46,3 +46,5 @@ Architecture improvements also extract recording and command hooks, protect unre
 The local dashboard now has a read-only ESP32 access-point bench preset for the demo. It opens Engineer Overview with the bench firmware’s `/ws` stream, shows telemetry freshness, and provides reconnect and return-to-simulation actions. Physical rehearsal remains a separate check.
 
 The BalanceLabDemo sketch includes gated MDD3A motor output, onboard pitch PID, acknowledged disarmed tuning and separate arm/start controls. The Tune ESP32 PID preset uses the existing /ws protocol. Physical end-to-end rehearsal and powered balancing remain pending.
+
+GPIO4 switched-VIN estimates now use the PCB divider and flow through live telemetry and CSV. Serial SAVE retains reviewed wheel signs and drive limits for battery operation. Validate the VIN estimate, persisted setup and shutdown behavior on the physical assembly.

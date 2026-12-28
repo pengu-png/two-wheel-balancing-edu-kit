@@ -15,6 +15,7 @@ struct BenchTelemetry {
   float pitch, rate, request;
   const char* state;
   float leftDuty, rightDuty;
+  unsigned vinMv;
 };
 
 enum class Action { Pid, Arm, Start, Stop, Emergency, Reset };

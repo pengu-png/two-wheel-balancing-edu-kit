@@ -8,6 +8,8 @@
 #include "encoders.h"
 #include "drive.h"
 #include "motors.h"
+#include "voltage.h"
+#include "commissioning.h"
 
 #ifndef CONFIG_IDF_TARGET_ESP32S3
 #error "Select ESP32-S3"
@@ -22,6 +24,25 @@ constexpr uint32_t kReportMs = 100;
 
 dry_run::Controller controller;
 Drive drive;
+// GPIO7 and GPIO21 are spare labels. GPIO10 INT is unused with polled I2C.
+constexpr uint8_t kBatteryPin = 4;
+std::atomic<unsigned> measuredVin{0};
+std::atomic<uint32_t> voltageAt{0};
+
+void monitorVin(void*) {
+  analogReadResolution(12);
+  analogSetPinAttenuation(kBatteryPin, ADC_11db);
+  for (;;) {
+    uint32_t readings[16];
+    for (auto& value : readings) {
+      value = analogReadMilliVolts(kBatteryPin);
+      vTaskDelay(pdMS_TO_TICKS(10));
+    }
+    measuredVin = vinMillivolts(readings);
+    voltageAt = millis();
+  }
+}
+
 uint32_t saturatedSince = 0;
 uint8_t imuAddress = 0;
 int64_t nextSampleUs = 0;
@@ -107,17 +128,18 @@ void report(uint32_t nowMs) {
   lastReportMs = nowMs;
   Encoder wheels[2];
   readEncoders(wheels);
+  const unsigned vin = nowMs - voltageAt.load() < 1000 ? measuredVin.load() : 0;
   publishBenchWiFi({static_cast<uint64_t>(lastSampleUs / 1000),
     {wheels[0].ticks, wheels[0].skipped, wheels[0].state},
     {wheels[1].ticks, wheels[1].skipped, wheels[1].state},
     controller.phase == dry_run::Phase::Ready, controller.pitchDeg, controller.rateDps,
-    controller.requestPct, drive.label(), motors::left.load() * 100.f / 255, motors::right.load() * 100.f / 255});
+    controller.requestPct, drive.label(), motors::left.load() * 100.f / 255, motors::right.load() * 100.f / 255, vin});
   char message[192];
   int count;
   if (controller.phase == dry_run::Phase::Ready) {
     count = snprintf(message, sizeof(message),
-      "READY L=%lld R=%lld ms=%lu dt_us=%lu max_late_us=%lu pitch=%+.2f rate=%+.2f bias=%+.2f req_pct=%+.2f state=%s\n",
-      wheels[0].ticks, wheels[1].ticks, static_cast<unsigned long>(nowMs), static_cast<unsigned long>(lastDtUs),
+      "READY vin_mV=%u L=%lld R=%lld ms=%lu dt_us=%lu max_late_us=%lu pitch=%+.2f rate=%+.2f bias=%+.2f req_pct=%+.2f state=%s\n",
+      vin, wheels[0].ticks, wheels[1].ticks, static_cast<unsigned long>(nowMs), static_cast<unsigned long>(lastDtUs),
       static_cast<unsigned long>(maxLateUs), controller.pitchDeg, controller.rateDps,
       controller.biasDps, controller.requestPct, drive.label());
   } else if (controller.phase == dry_run::Phase::Calibrating) {
@@ -187,6 +209,17 @@ void readSetup() {
     float p, i, d;
     char extra;
     if (!strcmp(line, "f")) controller.fault("IMU_TEST");
+    else if (!strcmp(line, "SAVE") || !strcmp(line, "CLEAR")) {
+      const bool saved = !strcmp(line, "SAVE") ? saveSetup(drive) : clearSetup();
+      if (saved) {
+        Serial.println("Setup storage updated. Restarting disarmed.");
+        Serial.flush();
+        ESP.restart();
+      }
+      Serial.println("Storage operation failed or drive not configured.");
+      lastSampleUs = esp_timer_get_time();
+      nextSampleUs = lastSampleUs + dry_run::kPeriodUs;
+    }
     else if (sscanf(line, "DRIVE %d %d %d %f %f %f %c", &l,&r,&cap,&p,&i,&d,&extra) == 6 &&
              drive.configure(l,r,cap,p,i,d)) {
       controller.outputLimit = cap;
@@ -225,11 +258,18 @@ void setup() {
   Serial.begin(115200);
   if (!motors::begin()) controller.fault("PWM_INIT");
   startEncoders();
+  if (restoreSetup(drive)) {
+    controller.outputLimit = drive.limit;
+    Serial.printf("Restored signs %d %d, duty %d, PID maxima %.3f %.3f %.3f\n",
+                  drive.left, drive.right, drive.limit, drive.maxP, drive.maxI, drive.maxD);
+  }
+  if (xTaskCreate(monitorVin, "GPIO4 VIN", 4096, nullptr, 1, nullptr) != pdPASS)
+    Serial.println("VIN unavailable.");
   startBenchWiFi();
   delay(1500);
   imuAddress = startImu();
   if (!imuAddress) controller.fault("IMU_INIT");
-  Serial.println("BalanceLab disarmed. USB DRIVE setup required for actuation.");
+  Serial.println(drive.limit ? "Disarmed. Apply PID in BalanceLab." : "Disarmed. USB DRIVE setup required.");
   lastSampleUs = esp_timer_get_time();
   nextSampleUs = lastSampleUs + dry_run::kPeriodUs;
 }
