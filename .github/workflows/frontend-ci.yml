@@ -31,5 +31,11 @@ jobs:
         run: npm ci
       - name: Run tests
         run: npm test
+      - name: Lint frontend and tests
+        run: npm run lint
       - name: Build production frontend
         run: npm run build
+      - name: Install test browser
+        run: npx playwright install --with-deps chromium
+      - name: Test production browser workflows
+        run: npm run test:browser

@@ -1,7 +1,42 @@
 import type { Session, Telemetry } from './types';
 const KEY = 'balancelab.sessions.v1';
-export function readSessions(): Session[] { try { const data = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(data) ? data.filter(s => s.id && Array.isArray(s.samples)) : []; } catch { return []; } }
-export function storeSessions(sessions: Session[]) { localStorage.setItem(KEY, JSON.stringify(sessions)); }
+const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+function validSample(value: unknown): value is Telemetry {
+  if (!object(value) || value.type !== 'telemetry' || !finite(value.timestamp_ms) || value.timestamp_ms < 0 || !finite(value.angle_deg) || !finite(value.target_deg)) return false;
+  if (!['angular_velocity_dps', 'motor_left_pct', 'motor_right_pct', 'battery_voltage', 'control_hz'].every(key => value[key] === undefined || finite(value[key]))) return false;
+  return value.state === undefined || ['BALANCING', 'ARMED', 'DISARMED', 'STOPPED', 'FALLEN', 'ESTOP'].includes(String(value.state));
+}
+function validSession(value: unknown): value is Session {
+  if (!object(value) || !['id', 'name', 'date', 'mode', 'notes', 'kind'].every(key => typeof value[key] === 'string') || !value.id || !Number.isFinite(Date.parse(value.date as string))) return false;
+  if (!object(value.pid) || !['kp', 'ki', 'kd'].every(key => finite(value.pid && (value.pid as Record<string, unknown>)[key]))) return false;
+  return Array.isArray(value.samples) && value.samples.length >= 2 && value.samples.every(validSample)
+    && (value.protocol === undefined || value.protocol === 'push-v1')
+    && (value.completed === undefined || typeof value.completed === 'boolean')
+    && (value.prediction === undefined || typeof value.prediction === 'string');
+}
+export type SessionLoad = { sessions: Session[]; issue: string | null; raw: string | null };
+export function loadSessions(): SessionLoad {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(KEY);
+    const data: unknown = JSON.parse(raw ?? '[]');
+    if (!Array.isArray(data)) throw new Error('Invalid session collection.');
+    const ids = new Set<string>();
+    const sessions = data.filter((entry): entry is Session => {
+      if (!validSession(entry) || ids.has(entry.id)) return false;
+      ids.add(entry.id); return true;
+    });
+    return { sessions, raw, issue: sessions.length === data.length ? null : 'Some saved recordings are unreadable. Original browser data is preserved; saving and deleting are blocked. Export a backup and pending recordings before repairing browser storage.' };
+  } catch {
+    return { sessions: [], raw, issue: 'Saved recordings could not be read. Original browser data is preserved; saving and deleting are blocked. Export available data before repairing browser storage.' };
+  }
+}
+export function readSessions(): Session[] { return loadSessions().sessions; }
+export function storeSessions(sessions: Session[]) {
+  if (loadSessions().issue) throw new Error('Unreadable recordings must be recovered before browser storage can be updated.');
+  localStorage.setItem(KEY, JSON.stringify(sessions));
+}
 export function metrics(samples: Telemetry[]) {
   const errors = samples.map(s => s.angle_deg - s.target_deg).filter(Number.isFinite);
   return { max: errors.length ? Math.max(...errors.map(Math.abs)) : null, rmse: errors.length ? Math.sqrt(errors.reduce((sum, e) => sum + e * e, 0) / errors.length) : null };
