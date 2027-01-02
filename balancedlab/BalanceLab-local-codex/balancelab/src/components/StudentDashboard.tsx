@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ArrowRight, BookOpen, Circle, Compass, FlaskConical, Hand, HelpCircle, Play, RotateCcw, ShieldCheck, Square, Waves } from 'lucide-react';
+import { ArrowRight, BookOpen, Circle, Compass, Hand, HelpCircle, Play, RotateCcw, ShieldCheck, Square, Waves } from 'lucide-react';
 import type { GainRanges, LearningMode, PID, Session, Telemetry } from '../lib/types';
 import { GAIN_LESSONS, studentStatus, wobble } from '../lib/education';
 import { StudentControls } from './StudentControls';

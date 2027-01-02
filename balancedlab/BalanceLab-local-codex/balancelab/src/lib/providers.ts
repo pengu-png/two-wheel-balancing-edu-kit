@@ -91,7 +91,7 @@ export class WebSocketProvider implements DataProvider {
           const message = JSON.parse(event.data);
           if (message.type === 'ack') {
             const p = this.pending.get(message.id);
-            if (p) { clearTimeout(p.timer); this.pending.delete(message.id); message.ok === true ? p.resolve() : p.reject(new Error(String(message.error || 'Firmware rejected the command.'))); }
+            if (p) { clearTimeout(p.timer); this.pending.delete(message.id); if (message.ok === true) p.resolve(); else p.reject(new Error(String(message.error || 'Firmware rejected the command.'))); }
           }
           const data = parseTelemetry(message);
           const now = performance.now();
