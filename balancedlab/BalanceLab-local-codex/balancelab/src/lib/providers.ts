@@ -51,12 +51,34 @@ export function parseTelemetry(input: unknown): Telemetry | null {
   const out: Telemetry = { type: 'telemetry', timestamp_ms: d.timestamp_ms as number, angle_deg: d.angle_deg as number, target_deg: d.target_deg as number };
   for (const key of ['angular_velocity_dps', 'motor_left_pct', 'motor_right_pct', 'battery_voltage', 'control_hz'] as const) if (typeof d[key] === 'number' && Number.isFinite(d[key])) out[key] = d[key] as number;
   if (['BALANCING', 'ARMED', 'DISARMED', 'STOPPED', 'FALLEN', 'ESTOP'].includes(String(d.state))) out.state = d.state as RobotState;
+  if (typeof d.fixture_phase === 'string' && ['WAIT','READY','ARMED','SETTLING','VERIFY','ACTIVE','STOPPED'].includes(d.fixture_phase)
+      && typeof d.drive_enabled === 'boolean' && typeof d.zero_deg === 'number' && Number.isFinite(d.zero_deg)) {
+    out.fixture_phase = d.fixture_phase as Telemetry['fixture_phase'];
+    out.drive_enabled = d.drive_enabled;
+    out.zero_deg = d.zero_deg;
+    if (typeof d.imu_only === 'boolean') out.imu_only = d.imu_only;
+    if (typeof d.pid_request_pct === 'number' && Number.isFinite(d.pid_request_pct)) out.pid_request_pct = d.pid_request_pct;
+    for (const field of ['applied_us','left_ticks','right_ticks','errL','errR'] as const) {
+      const value = d[field];
+      if (typeof value === 'number' && Number.isSafeInteger(value) && ((field !== 'errL' && field !== 'errR') || value >= 0)) out[field] = value;
+    }
+    if (d.state === 'STOPPED' && d.fixture_phase === 'STOPPED') {
+      if (typeof d.stop_reason === 'string') out.stop_reason = d.stop_reason.slice(0,64);
+      out.accel_pitch = d.accel_pitch === true;
+    }
+    if (d.fixture_phase === 'STOPPED' && d.state === 'STOPPED' && d.resettable === true) {
+      out.resettable = true;
+      out.reset_ready = d.reset_ready === true;
+    }
+  }
   return out;
 }
 
 // Firmware contract: commands carry an id; return {type:'ack', id, ok:true} only after applying.
 export class WebSocketProvider implements DataProvider {
   private ws?: WebSocket; private freshness?: ReturnType<typeof setInterval>; private last: number | null = null; private sequence = 0;
+  private latest?: Telemetry;
+  private lastEchoSentAt = -Infinity;
   private pending = new Map<number, { resolve: () => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>();
   constructor(private url: string) {}
   connect(onData: (data: Telemetry) => void, onStatus: (status: Connection) => void) {
@@ -72,7 +94,14 @@ export class WebSocketProvider implements DataProvider {
             if (p) { clearTimeout(p.timer); this.pending.delete(message.id); message.ok === true ? p.resolve() : p.reject(new Error(String(message.error || 'Firmware rejected the command.'))); }
           }
           const data = parseTelemetry(message);
-          if (data) { this.last = Date.now(); onStatus('Connected'); onData(data); }
+          const now = performance.now();
+          if (data?.fixture_phase && typeof document !== 'undefined' && document.visibilityState === 'visible'
+              && this.ws?.readyState === WebSocket.OPEN && (this.ws.bufferedAmount ?? 0) < 1024
+              && now-this.lastEchoSentAt >= 100) {
+            this.ws.send(JSON.stringify({type:'fixture_heartbeat',timestamp_ms:data.timestamp_ms}));
+            this.lastEchoSentAt = now;
+          }
+          if (data) { this.latest = data; this.last = Date.now(); onStatus('Connected'); onData(data); }
         } catch { /* Invalid messages never enter the telemetry stream. */ }
       };
       this.ws.onclose = () => { onStatus('Disconnected'); this.rejectPending(); };
@@ -80,9 +109,32 @@ export class WebSocketProvider implements DataProvider {
       this.freshness = setInterval(() => { if (this.ws?.readyState === WebSocket.OPEN && (this.last === null || Date.now() - this.last > 2000)) onStatus('Stale'); }, 500);
     } catch { onStatus('Disconnected'); }
   }
+  async startTrial() {
+    const fresh = () => this.last !== null && Date.now()-this.last < 250 && document.visibilityState === 'visible';
+    if (!fresh() || this.latest?.fixture_phase !== 'READY' || this.latest.state !== 'DISARMED')
+      throw new Error('Wait for fresh READY telemetry in the visible dashboard.');
+    const socket = this.ws;
+    const started = performance.now();
+    const armId = this.sequence + 1;
+    await this.command('arm');
+    if (socket !== this.ws || this.sequence !== armId || !fresh() || performance.now()-started >= 500 ||
+        !['READY','ARMED'].includes(this.latest?.fixture_phase ?? '')) {
+      if (socket === this.ws && this.sequence === armId) void this.command('disarm').catch(()=>{});
+      throw new Error('Start cancelled. Check the fixture and connection.');
+    }
+    await this.command('start');
+  }
   command(action: Command, payload?: PID) {
     if (this.ws?.readyState !== WebSocket.OPEN) return Promise.reject(new Error('Robot is disconnected.'));
     if (action !== 'estop' && (this.last === null || Date.now() - this.last > 2000)) return Promise.reject(new Error('Fresh telemetry is required for this action.'));
+    // Queue the latest real telemetry echo immediately before a motion command.
+    // Motion commands send an echo even between scheduled acknowledgements.
+    if ((action === 'arm' || action === 'start') && this.latest?.fixture_phase) {
+      if (document.visibilityState !== 'visible' || this.last === null || Date.now()-this.last >= 250)
+        return Promise.reject(new Error('Wait for fresh robot telemetry with this tab visible.'));
+      this.ws.send(JSON.stringify({type:'fixture_heartbeat',timestamp_ms:this.latest.timestamp_ms}));
+      this.lastEchoSentAt = performance.now();
+    }
     const id = ++this.sequence;
     return new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => { this.pending.delete(id); reject(new Error('No firmware acknowledgement received.')); }, 4000);

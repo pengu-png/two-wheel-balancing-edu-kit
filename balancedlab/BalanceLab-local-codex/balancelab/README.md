@@ -110,3 +110,35 @@ New components include `LearningModeSelector`, `StudentDashboard`, `StudentContr
 Local verification on 2026-11-17 passed: locked dependency installation, 13 core/provider/education tests, 4 DOM integration tests, and the production type-check/build. Play, Learn and Engineer overview layouts were inspected in a browser at 1440×900 and 768×1024. Explicit PID application, gain continuity across modes, and digital-twin response to a simulated push were exercised. No browser console warnings/errors were captured in those flows. No lint script currently exists.
 
 Real ESP32 networking, firmware and physical safety remain unverified. Other pages, full keyboard/accessibility behavior, real tablet touch input, download contents and production preview still need manual checks. See the outer repository's [development report](../../../docs/development.md) and [roadmap](../../../docs/roadmap.md) for the full baseline and planned work. Use Git from that outer root: this imported application retains a separate nested Git history.
+
+### SupportedBalance wireless fixture
+
+See [the hotspot procedure](../../../firmware/SupportedBalance/HOTSPOT.md).
+Engineer robot controls show DRY/DRIVE, trial phase and zero offset when
+telemetry supplies fixture_phase, drive_enabled and zero_deg. Only this
+fixture receives visible-tab fixture_heartbeat messages echoing timestamp_ms.
+The confirmed zero action captures current upright while disarmed and outside
+recording. Apply PID, then confirm Arm & Start once. Start waits for the Arm acknowledgement. Start acknowledges entry
+into settling. Only ACTIVE allows motor drive. Wireless DRIVE stays active until Stop trial,
+Emergency stop or a firmware safety trip; DRY still ends after 6 seconds. Live PID accepts
+Kp 0–80, Ki 0–10 and Kd 0–15 with up to three decimal places; number boxes accept decimals
+independently of the slider step. Continuous DRIVE uses a 20° tilt, 180°/s rate and
+10,000-tick travel envelope, with a widened transient pose envelope (0.72–1.50 g
+normal, 30° acceleration pitch, 0.90 g lateral). Tilt, rate, travel, widened-pose and
+unstable-start stops become dashboard-resettable; emergency stop, BOOT, connection loss
+and hard controller/sensor/encoder faults still require physical reset. Other providers
+retain their original protocol.
+
+After a normal Stop or Disarm, or a recoverable motion-limit stop, the fixture can report
+resettable and reset_ready. Reset trial uses the acknowledged reset command
+with live confirmation after recording ends. It retains angle zero and PID,
+restarts controller filtering from a fresh valid upright sample, clears accumulated
+history for the next trial and leaves motors disarmed.
+Keep the ESP32 powered and dashboard connected. See the hotspot procedure
+for stationary checks, fault lockouts and independent motor power isolation.
+
+In Engineer, **PID Studio** pairs gains and robot controls with a dedicated
+live pitch chart. The header keeps the reported phase, stop reason and
+Emergency stop in view. During a manual recording, choose **Mark release**
+to label the latest recorded telemetry sample. The marker appears on the
+live chart and single-run comparison and is saved in the CSV event column.

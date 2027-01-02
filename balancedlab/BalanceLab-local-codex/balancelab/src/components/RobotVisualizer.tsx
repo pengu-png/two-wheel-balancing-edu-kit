@@ -1,12 +1,12 @@
 import { Maximize2, RotateCcw } from 'lucide-react';
 import { studentStatus } from '../lib/education';
 import type { Telemetry } from '../lib/types';
-export function RobotVisualizer({ data, valid, mode, disturb, running, fullscreen, onExpand, friendly = false }: { data: Telemetry | null; valid: boolean; mode: string; disturb: () => void; running: boolean; fullscreen?: boolean; friendly?: boolean; onExpand?: () => void }) {
+export function RobotVisualizer({ data, valid, mode, disturb, running, fullscreen, onExpand, friendly = false, compact = false, hideDisturb = false }: { data: Telemetry | null; valid: boolean; mode: string; disturb: () => void; running: boolean; fullscreen?: boolean; friendly?: boolean; compact?: boolean; hideDisturb?: boolean; onExpand?: () => void }) {
   const feedback = studentStatus(data,valid);
   const angle = valid && data ? data.angle_deg : null;
   const state = valid ? data?.state : undefined;
   const stable = state === 'BALANCING' && Math.abs(angle ?? 99) < 5;
-  return <section className={`panel robot-panel ${fullscreen ? 'expanded-robot' : ''}`}>
+  return <section className={`panel robot-panel ${fullscreen ? 'expanded-robot' : ''} ${compact ? 'compact-robot' : ''}`}>
     <div className="panel-head"><h2><span className="tiny-square"/>{friendly?'Your balancing robot':'Robot digital twin'}</h2><button className="icon-button" title="Expand visualizer" onClick={onExpand}><Maximize2 size={16}/></button></div>
     <div className="robot-stage">
       <div className="twin-meta"><span className="eyebrow">{friendly?'WATCH IT FIND ITS BALANCE':'ATTITUDE MONITOR'}</span><span className={`badge ${(friendly ? feedback.tone==='steady' : stable) ? 'green' : 'neutral'}`}><i/>{friendly ? feedback.label : !valid ? 'No fresh data' : stable ? 'Upright & stable' : state === 'BALANCING' ? 'Correcting tilt' : state?.replaceAll('_', ' ') || 'State unavailable'}</span></div>
@@ -47,7 +47,7 @@ export function RobotVisualizer({ data, valid, mode, disturb, running, fullscree
         <path d="M329 156L413 128H453" fill="none" stroke="#4a6c80" strokeDasharray="3 4"/><text x="461" y="132" fill="#8295ac" fontSize="10" fontFamily="monospace">ESP32-S3</text>
         <text x="307" y="310" fill="#667c96" fontSize="10" fontFamily="monospace">0° REFERENCE</text>
       </svg>
-      <div className="stage-bottom"><span><i className="dot cyan"/>{mode === 'SIMULATION' ? 'Simulated environment' : 'ESP32 telemetry'}</span><span>Target <b>{valid && data ? data.target_deg.toFixed(1) + '°' : '—'}</b></span><button onClick={disturb} disabled={!running || mode !== 'SIMULATION'}><RotateCcw size={12}/>Add disturbance</button></div>
+      <div className="stage-bottom"><span>Target <b>{valid && data ? data.target_deg.toFixed(1) + '°' : '—'}</b></span>{!hideDisturb && <button onClick={disturb} disabled={!running || mode !== 'SIMULATION'}><RotateCcw size={12}/>{friendly ? 'Push (Sim)' : 'Add disturbance'}</button>}</div>
     </div>
   </section>;
 }

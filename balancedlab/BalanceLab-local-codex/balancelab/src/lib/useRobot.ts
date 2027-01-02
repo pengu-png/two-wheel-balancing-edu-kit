@@ -17,11 +17,14 @@ export function useRobot(mode: 'SIMULATION' | 'LIVE', url: string) {
     const refresh = setInterval(() => { if (latest) { setData(latest); setHistory([...buffer]); } }, 100);
     return () => { p.close(); clearInterval(refresh); };
   }, [mode, url, reconnect]);
-  const command = useCallback(async (action: Command, payload?: PID) => {
+  const command = useCallback(async (action: Command | 'trial', payload?: PID) => {
     if ((activeSource.current !== sourceKey || status !== 'Connected') && action !== 'estop') throw new Error('Fresh telemetry is required for this action.');
     const current=provider.current;
     if(!current) throw new Error('No robot data provider is active.');
-    await current.command(action, payload);
+    if (action === 'trial') {
+      if (!(current instanceof WebSocketProvider)) throw new Error('Live fixture required.');
+      await current.startTrial();
+    } else await current.command(action, payload);
     if(current!==provider.current) throw new Error('The data source changed before this command completed.');
     if (action === 'pid' && payload) setApplied({ ...payload });
   }, [status,sourceKey]);

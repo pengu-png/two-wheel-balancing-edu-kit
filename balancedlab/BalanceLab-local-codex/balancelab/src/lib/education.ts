@@ -13,6 +13,12 @@ export function validPID(pid: PID, ranges: GainRanges) {
   return (['kp', 'ki', 'kd'] as const).every(k => Number.isFinite(pid[k]) && pid[k] >= ranges[k].min && pid[k] <= ranges[k].max);
 }
 
+export function formatGain(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value)) return '—';
+  const rounded = Number(value.toFixed(3));
+  return Number.isInteger(rounded) ? rounded.toFixed(1) : String(rounded);
+}
+
 // Wobble is the standard deviation of angle error in the last 3 seconds.
 // At least 1 second and 10 samples are required; low <0.5°, moderate <2°, otherwise high.
 export function wobble(samples: Telemetry[]) {

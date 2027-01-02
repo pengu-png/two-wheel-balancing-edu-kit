@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {comparableTrials,comparisonSummary,studentStatus,trialMetrics,validPID,wobble} from './education';
+import {comparableTrials,comparisonSummary,formatGain,studentStatus,trialMetrics,validPID,wobble} from './education';
 import {DEFAULT_PID,DEFAULT_RANGES,type Session,type Telemetry} from './types';
 const sample=(time:number,error:number,velocity=0):Telemetry=>({type:'telemetry',timestamp_ms:time,angle_deg:error,target_deg:0,angular_velocity_dps:velocity,state:'BALANCING'});
 function session(id:string,recovery:number):Session{return {id,name:id,date:'2026-11-14T00:00:00Z',mode:'SIMULATION',pid:{...DEFAULT_PID},kind:'Stay on Your Feet!',protocol:'push-v1',completed:true,notes:'',samples:Array.from({length:241},(_,i)=>sample(i*50,i===0?14:i*50<recovery*1000?5:0))};}
@@ -35,8 +35,9 @@ test('improvement claims require complete, comparable standardized trials',()=>{
  const changed={...after,samples:after.samples.map(s=>({...s,target_deg:1}))};assert.equal(comparableTrials(before,changed),false);
 });
 test('configured real gain limits reject nonfinite and out-of-range commands',()=>{
- assert.ok(validPID(DEFAULT_PID,DEFAULT_RANGES));assert.equal(validPID({...DEFAULT_PID,kp:81},DEFAULT_RANGES),false);assert.equal(validPID({...DEFAULT_PID,ki:NaN},DEFAULT_RANGES),false);
- const custom={...DEFAULT_RANGES,kp:{min:0,max:20,step:.2}};assert.equal(validPID(DEFAULT_PID,custom),false);assert.ok(validPID({...DEFAULT_PID,kp:12.4},custom));
+  assert.ok(validPID(DEFAULT_PID,DEFAULT_RANGES));assert.equal(validPID({...DEFAULT_PID,kp:81},DEFAULT_RANGES),false);assert.equal(validPID({...DEFAULT_PID,ki:NaN},DEFAULT_RANGES),false);
+  const custom={...DEFAULT_RANGES,kp:{min:0,max:20,step:.2}};assert.equal(validPID(DEFAULT_PID,custom),false);assert.ok(validPID({...DEFAULT_PID,kp:12.4},custom));
+  assert.equal(formatGain(32),'32.0');assert.equal(formatGain(.08),'0.08');assert.equal(formatGain(12.345),'12.345');
 });
 
 test('comparison traces retain actual timestamps even when sample intervals differ',async()=>{
