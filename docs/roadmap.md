@@ -32,6 +32,13 @@ Status reviewed on 2026-11-17. This tracks observed implementation rather than p
 - [ ] Complete exact board/motor/encoder specifications, power supply, pinout and independent stop/watchdog review before powered testing.
 - [x] Add the experimental ESP32-S3 motor controller and dashboard integration. See the [commissioning guide](../firmware/BalanceLabDemo/README.md).
 
+- [ ] Inventory actual hardware and define supervised firmware integration tests against the existing protocol, including stale/disconnected data, rejected/late acknowledgements, reset and independent emergency-stop/watchdog behavior.
+- [x] Prepare an [ESP32-S3 MPU6050 USB sketch and PC WebSocket bridge](../firmware/imu_websocket_bench/README.md).
+- [x] Verify the physical ESP32-S3 and MPU6050 over USB and stream readings to BalanceLab through the PC bridge. [Bench result](../firmware/imu_websocket_bench/README.md#bench-result-for-december-2-2026)
+- [ ] Check pitch against known tilt angles and measure the stationary gyro offset.
+- [ ] Resolve the Wi-Fi firmware build and verify the ESP32's own WebSocket server on the bench.
+- [ ] Implement ESP32 robot control firmware after hardware requirements and safety behavior are agreed.
+
 ## Future features and current placeholders
 
 - [ ] **Reach the Finish Line:** explanatory future-feature UI only. Requires real wheel encoder/position measurements and a cascaded position/balance controller. No current position tracking or autonomous travel.

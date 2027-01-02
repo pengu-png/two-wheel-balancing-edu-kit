@@ -140,3 +140,35 @@ Browser regression tests use Playwright Chromium by default. If the bundled brow
 ## Physical balance controller
 
 Use Settings → Tune ESP32 PID with the motor-capable BalanceLabDemo build. Follow the [commissioning guide](../../../firmware/BalanceLabDemo/README.md) before connecting motor power. Configure measured wheel signs and operating limits over USB, then send SAVE to retain them across boots. GPIO4 reports switched VIN as battery_voltage. Compare against a meter before relying on it. Each connection requires a fresh Apply. Arm and Start require the current draft to match the acknowledged gains. Apply and confirm gains while disarmed, then arm and start separately. Stop and disarm before retuning. The read-only bench preset remains available for observation.
+
+### SupportedBalance wireless fixture
+
+See [the hotspot procedure](../../../firmware/SupportedBalance/HOTSPOT.md).
+Engineer robot controls show DRY/DRIVE, trial phase and zero offset when
+telemetry supplies fixture_phase, drive_enabled and zero_deg. Only this
+fixture receives visible-tab fixture_heartbeat messages echoing timestamp_ms.
+The confirmed zero action captures current upright while disarmed and outside
+recording. Apply PID, then confirm Arm & Start once. Start waits for the Arm acknowledgement. Start acknowledges entry
+into settling. Only ACTIVE allows motor drive. Wireless DRIVE stays active until Stop trial,
+Emergency stop or a firmware safety trip; DRY still ends after 6 seconds. Live PID accepts
+Kp 0–80, Ki 0–10 and Kd 0–15 with up to three decimal places; number boxes accept decimals
+independently of the slider step. Continuous DRIVE uses a 20° tilt, 180°/s rate and
+10,000-tick travel envelope, with a widened transient pose envelope (0.72–1.50 g
+normal, 30° acceleration pitch, 0.90 g lateral). Tilt, rate, travel, widened-pose and
+unstable-start stops become dashboard-resettable; emergency stop, BOOT, connection loss
+and hard controller/sensor/encoder faults still require physical reset. Other providers
+retain their original protocol.
+
+After a normal Stop or Disarm, or a recoverable motion-limit stop, the fixture can report
+resettable and reset_ready. Reset trial uses the acknowledged reset command
+with live confirmation after recording ends. It retains angle zero and PID,
+restarts controller filtering from a fresh valid upright sample, clears accumulated
+history for the next trial and leaves motors disarmed.
+Keep the ESP32 powered and dashboard connected. See the hotspot procedure
+for stationary checks, fault lockouts and independent motor power isolation.
+
+In Engineer, **PID Studio** pairs gains and robot controls with a dedicated
+live pitch chart. The header keeps the reported phase, stop reason and
+Emergency stop in view. During a manual recording, choose **Mark release**
+to label the latest recorded telemetry sample. The marker appears on the
+live chart and single-run comparison and is saved in the CSV event column.

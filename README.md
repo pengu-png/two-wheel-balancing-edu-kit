@@ -2,6 +2,8 @@
 
 Capstone project featuring BalanceLab, an educational control-system dashboard for a two-wheel balancing robot.
 
+Start with the [demo walkthrough](docs/demo.md) for the dashboard and the optional classic ESP32 fixture setup.
+
 The current frontend is in [`balancedlab/BalanceLab-local-codex/balancelab`](balancedlab/BalanceLab-local-codex/balancelab). It includes Play, Learn and Engineer modes, a simulator, PID controls, experiment recording, and an ESP32 WebSocket interface.
 
 ## Run locally
@@ -16,7 +18,13 @@ npm run dev
 
 Run `npm test`, `npm run lint` and `npm run build` from the same directory. Install Chromium once with `npx playwright install chromium`, then run `npm run test:browser` against the production build.
 
-See the [BalanceLab README](balancedlab/BalanceLab-local-codex/balancelab/README.md) for features and the hardware protocol, and [local setup guide](balancedlab/BalanceLab-local-codex/balancelab/LOCAL_SETUP.md) for development instructions. The [ESP32-S3 firmware and commissioning guide](firmware/BalanceLabDemo/README.md) cover motor control and wireless PID tuning. Powered operation remains unverified.
+See the [BalanceLab README](balancedlab/BalanceLab-local-codex/balancelab/README.md) for features and the hardware protocol, and [local setup guide](balancedlab/BalanceLab-local-codex/balancelab/LOCAL_SETUP.md) for development instructions.
+
+### Hardware setups
+
+- [Classic ESP32 fixture](firmware/SupportedBalance/README.md) for the demo dashboard's wireless PID tuning and recorded diagnostics.
+- [ESP32-S3 firmware and commissioning](firmware/BalanceLabDemo/README.md) for the separate S3 board.
+- [ESP32-S3 USB sensor bench](firmware/imu_websocket_bench/README.md) for motor-disconnected MPU6050 telemetry.
 
 ## Development foundation
 

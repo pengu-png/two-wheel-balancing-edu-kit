@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { validPID } from './education';
-import type { Command, GainRanges, PID } from './types';
+import type { Command, GainRanges, PID, Telemetry } from './types';
 
-type Confirmation = { action: Command; payload?: PID; resolve: (ok: boolean) => void };
+type RobotAction = Command | 'trial';
+type Confirmation = { action: RobotAction; payload?: PID; resolve: (ok: boolean) => void };
 type Options = {
-  mode: 'SIMULATION' | 'LIVE'; readOnly?: boolean; ranges: GainRanges;
-  command: (action: Command, payload?: PID) => Promise<void>;
+  mode: 'SIMULATION' | 'LIVE'; readOnly?: boolean; ranges: GainRanges; data?: Telemetry | null;
+  command: (action: RobotAction, payload?: PID) => Promise<void>;
   isRecording: () => boolean; isTrial: () => boolean; interruptTrial: () => void;
   notify: (message: string, error?: boolean) => void;
 };
@@ -27,7 +28,14 @@ export function useRobotCommands(options: Options) {
     confirmationRef.current = null;
     setConfirmation(null);
   }
-  async function execute(action: Command, payload?: PID): Promise<boolean> {
+  async function execute(action: RobotAction, payload?: PID): Promise<boolean> {
+    const data = options.data;
+    if (action === 'reset' && data?.fixture_phase && (!data.reset_ready || options.isRecording())) return false;
+    if (action === 'zero' && (options.mode !== 'LIVE' || !data?.fixture_phase || data.state !== 'DISARMED' || options.isRecording())) return false;
+    if (action === 'pid' && payload && options.mode === 'LIVE' && data?.fixture_phase &&
+        (['kp','ki','kd'] as const).some(key => Math.abs(payload[key]*1000-Math.round(payload[key]*1000))>1e-6)) {
+      options.notify('Live firmware accepts up to three decimal places.', true); return false;
+    }
     if (action === 'pid' && (!payload || !validPID(payload, options.ranges) || options.isRecording())) {
       options.notify('Use gains within the configured limits and stop recording before applying.', true); return false;
     }
@@ -41,18 +49,18 @@ export function useRobotCommands(options: Options) {
     setBusy(true);
     try {
       await options.command(action, payload);
-      options.notify(action === 'pid' ? 'PID parameters applied successfully.' : action === 'estop' ? 'Emergency stop acknowledged. Reset before rearming.' : `${({ arm: 'Robot armed', disarm: 'Robot disarmed', start: 'Control loop started', stop: 'Control loop stopped', reset: 'Controller state reset', disturb: 'A simulated push was applied. Watch the response' } as Record<string, string>)[action]}.`);
+      options.notify(action === 'pid' ? 'PID parameters applied successfully.' : action === 'estop' ? 'Emergency stop acknowledged. Reset before rearming.' : `${({ trial: 'Start accepted. Waiting for stability checks', zero: 'Current angle set to 0°', arm: 'Robot armed', disarm: 'Robot disarmed', start: 'Control loop started', stop: 'Control loop stopped', reset: data?.fixture_phase ? 'Trial reset. Angle zero and PID retained. Robot disarmed' : 'Controller state reset', disturb: 'A simulated push was applied. Watch the response' } as Record<string, string>)[action]}.`);
       return true;
     } catch (error) { options.notify(error instanceof Error ? error.message : 'Robot command failed.', true); return false; }
     finally { pending.current--; if (active.current) setBusy(pending.current > 0); }
   }
-  async function act(action: Command, payload?: PID): Promise<boolean> {
+  async function act(action: RobotAction, payload?: PID): Promise<boolean> {
     if (options.readOnly) {
       options.notify('Bench telemetry is read-only. Use the independent physical cutoff for a hardware stop.', true);
       return false;
     }
     if (action === 'estop') cancelConfirmation();
-    if (options.mode === 'LIVE' && ['pid', 'arm', 'start', 'reset'].includes(action)) {
+    if (options.mode === 'LIVE' && ['trial', 'zero', 'pid', 'arm', 'start', 'reset'].includes(action)) {
       if (confirmationRef.current || pending.current) return false;
       return new Promise<boolean>(resolve => {
         const next = { action, payload: payload ? { ...payload } : undefined, resolve };

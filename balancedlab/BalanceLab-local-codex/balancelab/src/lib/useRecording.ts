@@ -11,6 +11,8 @@ export function useRecording(mode: 'SIMULATION' | 'LIVE', status: Connection, se
   const recordingRef = useRef(false);
   const recordMeta = useRef<RecordingMetadata | null>(null);
   const samples = useRef<Telemetry[]>([]);
+  const releaseMarker = useRef<number | undefined>(undefined);
+  const [releaseTimestamp, setReleaseTimestamp] = useState<number>();
   const startedAt = useRef(0);
   const [elapsed, setElapsed] = useState(0);
   const [pending, setPending] = useState<Session | null>(null);
@@ -25,7 +27,7 @@ export function useRecording(mode: 'SIMULATION' | 'LIVE', status: Connection, se
     const name = `${recordMeta.current.kind} · Run ${sessionCount + 1}`;
     setPending({ id: crypto.randomUUID(), name, date: new Date().toISOString(), ...recordMeta.current,
       completed: recordMeta.current.protocol === 'push-v1' && samples.current.at(-1)!.timestamp_ms - samples.current[0].timestamp_ms >= TRIAL_SECONDS * 1000,
-      samples: [...samples.current], notes: '' });
+      samples: [...samples.current], release_timestamp_ms: releaseMarker.current, notes: '' });
     setSessionName(name);
     setNotes('');
   }
@@ -43,6 +45,8 @@ export function useRecording(mode: 'SIMULATION' | 'LIVE', status: Connection, se
   function begin(meta: RecordingMetadata) {
     if (recordingRef.current || pending) return false;
     samples.current = [];
+    releaseMarker.current = undefined;
+    setReleaseTimestamp(undefined);
     recordMeta.current = { ...meta, pid: { ...meta.pid } };
     recordingRef.current = true;
     setRecording(true);
@@ -55,10 +59,17 @@ export function useRecording(mode: 'SIMULATION' | 'LIVE', status: Connection, se
     samples.current.push({ ...data });
     if ((recordMeta.current?.protocol === 'push-v1' && data.timestamp_ms - samples.current[0].timestamp_ms >= TRIAL_SECONDS * 1000) || samples.current.length >= MAX_RECORDING_SAMPLES) stopRecording();
   }
+  function markRelease() {
+    const sample = samples.current.at(-1);
+    if (!recordingRef.current || recordMeta.current?.protocol || releaseMarker.current !== undefined) return;
+    if (!sample) { notify('Wait for the first recorded sample.', true); return; }
+    releaseMarker.current = sample.timestamp_ms;
+    setReleaseTimestamp(sample.timestamp_ms);
+  }
   function interruptTrial() {
     if (!recordingRef.current || recordMeta.current?.protocol !== 'push-v1') return;
     recordMeta.current.protocol = undefined;
     stopRecording();
   }
-  return { recording, recordingRef, recordMeta, elapsed, pending, setPending, sessionName, setSessionName, notes, setNotes, begin, onSample, stopRecording, interruptTrial };
+  return { markRelease, releaseTimestamp, recording, recordingRef, recordMeta, elapsed, pending, setPending, sessionName, setSessionName, notes, setNotes, begin, onSample, stopRecording, interruptTrial };
 }

@@ -1,6 +1,8 @@
 name: Frontend CI
 
 on:
+  push:
+    branches: [codex/demo-ready]
   pull_request:
     branches: [main]
   workflow_dispatch:

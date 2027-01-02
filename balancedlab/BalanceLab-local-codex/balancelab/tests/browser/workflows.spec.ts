@@ -2,7 +2,7 @@ import { test, expect, type Page, type WebSocketRoute } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
 async function learning(page: Page, mode: string) {
-  await page.getByRole('group', { name: 'Learning mode' }).getByRole('button', { name: new RegExp(mode) }).click();
+  await navigate(page, mode);
 }
 async function navigate(page: Page, name: string) {
   const item = page.locator('.sidebar nav').getByRole('button', { name, exact: true });
@@ -33,13 +33,20 @@ test('explicit Apply and recording survive presentation changes', async ({ page 
     await learning(page, mode);
     await expect(page.locator('.recording-float')).toBeVisible();
     await expect(page.locator(mode === 'Engineer' ? '#kp-number' : '#friendly-kp')).toHaveValue('40');
+    if (mode === 'Engineer') {
+      await page.getByRole('tab', { name: 'PID Studio' }).click();
+      await expect(page.locator('.tuning-grid')).toContainText('Live pitch');
+      await page.getByRole('button', { name: 'Mark release', exact: true }).click();
+    }
   }
   await expect(page.locator('.recording-float')).toContainText('s');
   await page.locator('.record-top').click();
   await expect(page.getByRole('dialog')).toBeVisible();
+  const csv = await downloadedText(page, () => page.getByRole('dialog').getByRole('button', { name: 'Export CSV', exact: true }).click());
+  expect(csv.split('\n').filter(row => row.endsWith(',release'))).toHaveLength(1);
   await page.getByRole('button', { name: 'Save experiment', exact: true }).click();
   await page.reload();
-  await navigate(page, 'My discoveries');
+  await navigate(page, 'Results');
   await expect(page.locator('.student-results')).toContainText('Run 1');
 });
 
@@ -47,7 +54,7 @@ test('completed and interrupted challenges, saved results and exports', async ({
   await page.clock.install();
   await page.goto('/');
   await expect(page.locator('.connection')).toHaveText('Connected');
-  await navigate(page, 'Experiment Lab');
+  await navigate(page, 'Experiments');
   await page.getByRole('button', { name: 'Start challenge', exact: true }).click();
   await page.clock.runFor(12200);
   await expect(page.getByRole('dialog')).toContainText('Full 12-second test');
@@ -65,7 +72,7 @@ test('completed and interrupted challenges, saved results and exports', async ({
   expect(saved[0].completed).toBe(true);
   expect(saved[1].completed).toBe(false);
   await learning(page, 'Engineer');
-  await navigate(page, 'Results & Comparison');
+  await navigate(page, 'Results');
   await expect(page.locator('.results-table tbody tr')).toHaveCount(2);
   const summary = await downloadedText(page, () => page.getByTitle('Export experiment summary', { exact: true }).first().click());
   expect(summary).toContain('Settling time: N/A');
@@ -127,7 +134,7 @@ test('mock live transport requires confirmation and ack; stale recording stops',
   const timer = setInterval(() => socket?.send(JSON.stringify({ type: 'telemetry', timestamp_ms: timestamp += 100, angle_deg: 0, target_deg: 0, angular_velocity_dps: 0, state: 'ARMED' })), 100);
   try {
     await expect(page.locator('.connection')).toHaveText('Connected');
-    await navigate(page, 'Robot playground');
+    await navigate(page, 'Play');
     await page.getByRole('button', { name: 'Apply settings', exact: true }).click();
     await expect(page.getByRole('dialog')).toContainText('Confirm a live robot command');
     expect(sent).toHaveLength(0);
@@ -170,7 +177,7 @@ test('layouts, keyboard focus, reduced motion and emergency access', async ({ pa
     await page.screenshot({ path: testInfo.outputPath(`${mode.toLowerCase()}.png`), fullPage: true });
   }
   await learning(page, 'Play');
-  const tour = page.locator('.welcome-actions').getByRole('button', { name: /^(Take a quick tour|Replay tutorial)$/ });
+  const tour = page.getByRole('button', { name: /^(Quick tour|Replay tutorial)$/ });
   await tour.focus();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog');

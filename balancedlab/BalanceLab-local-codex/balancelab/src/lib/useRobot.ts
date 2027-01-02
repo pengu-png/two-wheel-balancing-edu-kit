@@ -17,13 +17,16 @@ export function useRobot(mode: 'SIMULATION' | 'LIVE', url: string, readOnly = fa
     const refresh = setInterval(() => { if (latest) { setData(latest); setHistory([...buffer]); } }, 100);
     return () => { p.close(); clearInterval(refresh); };
   }, [mode, url, readOnly, reconnect]);
-  const command = useCallback(async (action: Command, payload?: PID) => {
+  const command = useCallback(async (action: Command | 'trial', payload?: PID) => {
     if (readOnly) throw new Error('The ESP32 bench connection is read-only.');
     if ((activeSource.current !== sourceKey || status !== 'Connected') && action !== 'estop') throw new Error('Fresh telemetry is required for this action.');
     const current=provider.current;
     if(!current) throw new Error('No robot data provider is active.');
     try {
-      await current.command(action, payload);
+      if (action === 'trial') {
+        if (!(current instanceof WebSocketProvider)) throw new Error('Live fixture required.');
+        await current.startTrial();
+      } else await current.command(action, payload);
     } catch (error) {
       // A lost acknowledgement leaves the device's gain state uncertain.
       if (mode === 'LIVE' && action === 'pid' && current === provider.current &&
